@@ -1,0 +1,183 @@
+/**
+ * 项目与媒体数据模型。被主进程、preload 和渲染进程共用，
+ * 因此不能依赖 Node 或 DOM 专有 API。
+ */
+
+export interface MediaInfo {
+  /** 素材绝对路径（不复制到项目目录，仅记录引用） */
+  path: string
+  name: string
+  duration: number
+  width: number
+  height: number
+  fps: number
+  hasAudio: boolean
+  videoCodec: string | null
+  audioCodec: string | null
+  sizeBytes: number
+}
+
+/**
+ * 时间轴片段。采用显式 start（秒）+ 源入出点模型：
+ * 片段长度为 outPoint - inPoint，允许片段之间出现空隙（导出为黑场）。
+ */
+export interface Clip {
+  id: string
+  sourcePath: string
+  sourceName: string
+  sourceDuration: number
+  inPoint: number
+  outPoint: number
+  /** 在时间轴上的起始时间（秒） */
+  start: number
+}
+
+export interface Track {
+  id: string
+  kind: 'video'
+  name: string
+  clips: Clip[]
+}
+
+export type ExportQuality = 'high' | 'balanced' | 'fast'
+export type EncoderPreference = 'auto' | 'cpu' | 'nvenc' | 'qsv' | 'amf'
+
+export interface ProjectSettings {
+  width: number
+  height: number
+  fps: number
+  quality: ExportQuality
+}
+
+export interface ChapterMarker {
+  id: string
+  /** 时间轴时间（秒） */
+  time: number
+  title: string
+  color: string
+}
+
+export interface Project {
+  id: string
+  name: string
+  version: 1
+  createdAt: string
+  updatedAt: string
+  settings: ProjectSettings
+  /** 素材库 */
+  media: MediaInfo[]
+  tracks: Track[]
+  /** 章节标记。与项目同源持久化，不参与视频时长计算。 */
+  markers: ChapterMarker[]
+}
+
+export interface ProjectSummary {
+  id: string
+  name: string
+  createdAt: string
+  updatedAt: string
+  clipCount: number
+  duration: number
+  mediaCount: number
+}
+
+export type EncoderId = 'libx264' | 'h264_nvenc' | 'h264_qsv' | 'h264_amf'
+
+export interface EncoderDescriptor {
+  id: EncoderId
+  label: string
+  hardware: boolean
+  available: boolean
+  error?: string
+}
+
+export interface EncoderReport {
+  ffmpegPath: string
+  ffmpegVersion: string
+  encoders: EncoderDescriptor[]
+  /** 自动模式下首选编码器 */
+  preferred: EncoderId
+  probedAt: string
+  cached: boolean
+}
+
+export interface ExportRequest {
+  project: Project
+  outputPath: string
+  encoder: EncoderPreference
+  quality: ExportQuality
+  width: number
+  height: number
+  fps: number
+  includeChapters: boolean
+}
+
+export interface ExportStartResult {
+  jobId: string
+}
+
+export interface ExportProgressEvent {
+  jobId: string
+  percent: number
+  timeSec: number
+  durationSec: number
+  speed: string | null
+  fps: number | null
+  bitrateKbps: number | null
+}
+
+export interface ExportDoneEvent {
+  jobId: string
+  ok: boolean
+  outputPath?: string
+  error?: string
+  encoder?: EncoderId
+  durationMs?: number
+  fileSize?: number
+  logPath?: string
+}
+
+export interface ExportFallbackEvent {
+  jobId: string
+  from: EncoderId
+  to: EncoderId
+  reason: string
+}
+
+export interface ImportMediaResult {
+  canceled: boolean
+  media: MediaInfo[]
+  errors: { path: string; error: string }[]
+}
+
+export interface SaveProjectResult {
+  ok: boolean
+  path?: string
+  error?: string
+}
+
+export interface AppInfo {
+  version: string
+  electronVersion: string
+  ffmpegPath: string | null
+  ffmpegVersion: string | null
+  ffmpegError: string | null
+  userDataPath: string
+  projectsPath: string
+  platform: string
+  arch: string
+  e2e: boolean
+}
+
+export type ToastKind = 'info' | 'success' | 'error'
+
+export const CHAPTER_COLORS = [
+  '#f5a524',
+  '#3ddc97',
+  '#6ea8fe',
+  '#c084fc',
+  '#f472b6',
+  '#22d3ee',
+  '#fb7185',
+  '#a3e635'
+] as const
