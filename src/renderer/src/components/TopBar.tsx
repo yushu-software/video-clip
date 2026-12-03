@@ -7,6 +7,7 @@ interface TopBarProps {
   onImport: () => void
   onExport: () => void
   onOpenAi: () => void
+  onOpenProgressBar: () => void
   canExport: boolean
 }
 
@@ -22,6 +23,7 @@ export function TopBar({
   onImport,
   onExport,
   onOpenAi,
+  onOpenProgressBar,
   canExport
 }: TopBarProps): ReactElement {
   const project = useEditor((s) => s.project)
@@ -94,6 +96,14 @@ export function TopBar({
 
       <div className="topbar-divider" />
 
+      <button
+        className="btn ghost"
+        onClick={onOpenProgressBar}
+        title="进度条图层 (Ctrl+Shift+B)"
+      >
+        <Icon name="progress" />
+        进度条
+      </button>
       <button className="btn ghost ai-entry" onClick={onOpenAi} title="AI 剪辑 (Ctrl+Shift+A)">
         <Icon name="sparkles" />
         AI 剪辑

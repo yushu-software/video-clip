@@ -14,6 +14,7 @@ import { getFfmpeg } from './ffmpeg'
 import { ExportManager, chooseOutputPath, defaultOutputPath } from './exporter'
 import { UpdaterService } from './updater'
 import { AiManager } from './ai/manager'
+import { pickProgressBarAsset, resolveProgressBarFont } from './progressBar'
 import type { AiSettings } from '../shared/ai'
 import type { AppInfo, Project } from '../shared/types'
 
@@ -82,6 +83,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null): MainServices
   ipcMain.handle(IPC.aiVoicesList, () => ai.listVoices())
   ipcMain.handle(IPC.aiVoiceSave, (_event, draft) => ai.saveVoice(draft))
   ipcMain.handle(IPC.aiVoiceDelete, (_event, id: unknown) => ai.deleteVoice(String(id ?? '')))
+
+  ipcMain.handle(IPC.progressBarPickAsset, (_event, kind: unknown) =>
+    pickProgressBarAsset(getWindow(), kind === 'font' ? 'font' : 'icon')
+  )
+  ipcMain.handle(IPC.progressBarDefaultFont, () => resolveProgressBarFont(''))
 
   ipcMain.handle(IPC.appInfo, async (): Promise<AppInfo> => {
     let ffmpegPath: string | null = null

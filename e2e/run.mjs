@@ -282,14 +282,14 @@ try {
 
   log('添加两个章节标记…')
   await page.evaluate(() => window.__videoClipTest.setPlayhead(2.5))
-  await page.keyboard.press('m')
+  await page.click('[data-testid="add-marker-button"]')
   await page.waitForSelector('[data-testid="chapter-dialog"]')
   await page.fill('[data-testid="chapter-title"]', '产品介绍')
   await page.click('[data-testid="chapter-confirm"]')
   await page.waitForSelector('[data-testid="chapter-dialog"]', { state: 'detached' })
 
   await page.evaluate(() => window.__videoClipTest.setPlayhead(7))
-  await page.keyboard.press('m')
+  await page.click('[data-testid="add-marker-button"]')
   await page.waitForSelector('[data-testid="chapter-dialog"]')
   await page.fill('[data-testid="chapter-title"]', '演示环节')
   await page.click('[data-testid="chapter-confirm"]')
@@ -305,11 +305,89 @@ try {
   const flagCount = await page.locator('[data-testid="marker-flag"]').count()
   assert(flagCount === 2, `时间轴标尺应有 2 个章节旗标，实际 ${flagCount}`)
 
+  log('配置进度条图层…')
+  await page.getByRole('button', { name: '进度条', exact: true }).click()
+  await page.waitForSelector('[data-testid="progress-bar-dialog"]', { timeout: 10_000 })
+  await page.check('[data-testid="progress-enable"]')
+  assert((await page.locator('.pb-segment-row').count()) === 0, '新项目进度条分段应为空')
+  await page.click('[data-testid="progress-import-chapters"]')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.pb-segment-row').length === 3,
+    null,
+    { timeout: 5000 }
+  )
+  const firstSegmentRow = page.locator('[data-testid="pb-segment-row"]').first()
+  await firstSegmentRow.locator('.pb-segment-text').fill('开篇')
+  await firstSegmentRow.locator('.pb-segment-text').press('Enter')
+  const durationSec = await page.evaluate(() => {
+    const clips = window.__videoClipTest.getState().project.tracks[0].clips
+    return clips.reduce((max, clip) => Math.max(max, clip.start + clip.outPoint - clip.inPoint), 0)
+  })
+
+  // 分段已覆盖到片尾时，添加行应被拒绝
+  await page.click('[data-testid="progress-add-row"]')
+  await page.waitForTimeout(150)
+  assert((await page.locator('.pb-segment-row').count()) === 3, '覆盖片尾后不应添加新行')
+
+  // 腾出片尾空间后，新增行应从最大结束时间补到片尾
+  const lastRow = page.locator('[data-testid="pb-segment-row"]').last()
+  await lastRow.locator('.pb-segment-num').nth(1).fill('8')
+  await lastRow.locator('.pb-segment-num').nth(1).press('Enter')
+  await page.waitForFunction(() => {
+    const segments = window.__videoClipTest.getState().project.progressBar.segments
+    return Math.abs((segments.at(-1)?.end ?? 0) - 8) < 0.05
+  })
+  await page.click('[data-testid="progress-add-row"]')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.pb-segment-row').length === 4,
+    null,
+    { timeout: 5000 }
+  )
+  const addedRange = await page.evaluate(() => {
+    const segments = window.__videoClipTest.getState().project.progressBar.segments
+    const last = segments.at(-1)
+    return last ? { start: last.start, end: last.end } : null
+  })
+  assert(
+    addedRange && Math.abs(addedRange.start - 8) < 0.05 && Math.abs(addedRange.end - durationSec) < 0.1,
+    `新增行区间异常：${JSON.stringify(addedRange)}，片长 ${durationSec}`
+  )
+  await page.click('[data-testid="progress-delete-last"]')
+  await page.waitForFunction(
+    () => document.querySelectorAll('.pb-segment-row').length === 3,
+    null,
+    { timeout: 5000 }
+  )
+  await page
+    .locator('[data-testid="pb-segment-row"]')
+    .last()
+    .locator('.pb-segment-num')
+    .nth(1)
+    .fill(durationSec.toFixed(2))
+  await page.locator('[data-testid="pb-segment-row"]').last().locator('.pb-segment-num').nth(1).press('Enter')
+  await page.locator('[data-testid="pb-segment-row"]').nth(1).click()
+
+  const segmentRows = await page.locator('.pb-segment-row').count()
+  assert(segmentRows === 3, `进度条应有 3 个分段（开篇 + 2 章节），实际 ${segmentRows}`)
+  const segmentState = await page.evaluate(() => window.__videoClipTest.getState())
+  assert(
+    segmentState.project.progressBar.segments[0]?.text === '开篇',
+    `分段文字编辑未生效：${JSON.stringify(segmentState.project.progressBar.segments)}`
+  )
+  await page.waitForSelector('.pb-preview-frame .pb-bar', { timeout: 10_000 })
+  const previewBar = await page.locator('.pb-preview-frame .pb-bar').boundingBox()
+  assert(previewBar && previewBar.width > 100 && previewBar.height > 5, '进度条预览未正确渲染')
+  await page.screenshot({ path: path.join(artifactDir, 'progress-bar-dialog.png') })
+  await page.click('[data-testid="progress-done"]')
+  await page.waitForSelector('[data-testid="progress-bar-dialog"]', { state: 'detached' })
+  await page.waitForSelector('[data-testid="progress-overlay"]', { timeout: 10_000 })
+
   await page.screenshot({ path: path.join(artifactDir, 'editor.png') })
 
   log('打开导出面板…')
   await page.getByRole('button', { name: '导出', exact: true }).click()
   await page.waitForSelector('[data-testid="export-dialog"]')
+  await page.check('[data-testid="export-progress-toggle"]')
   await page.fill('[data-testid="export-output-path"]', outputPath)
   await page.waitForFunction(
     () => {
@@ -372,6 +450,47 @@ try {
 
   log(`导出产物校验通过：${(fs.statSync(outputPath).size / 1024 / 1024).toFixed(2)} MB, ${actualDuration.toFixed(2)}s`)
 
+  log('校验导出画面中的进度条图层…')
+  const sampleOutputPixel = (x, y) => {
+    const buffer = execFileSync(
+      ffmpegPath,
+      [
+        '-hide_banner',
+        '-loglevel',
+        'error',
+        '-ss',
+        '4.5',
+        '-i',
+        outputPath,
+        '-frames:v',
+        '1',
+        '-vf',
+        `crop=1:1:${x}:${y},format=rgb24`,
+        '-f',
+        'rawvideo',
+        '-'
+      ],
+      { maxBuffer: 1024 * 1024 }
+    )
+    return [buffer[0], buffer[1], buffer[2]]
+  }
+  // 640x360 输出：药丸形全宽、底部贴边（y=339..360），4.5s 时约填充一半
+  const progressGradientStart = sampleOutputPixel(30, 341)
+  const progressGradientEnd = sampleOutputPixel(300, 341)
+  const progressBackgroundPixel = sampleOutputPixel(600, 341)
+  assert(
+    progressGradientEnd[0] > progressGradientStart[0] + 60,
+    `进度条渐变色异常：${progressGradientStart} -> ${progressGradientEnd}`
+  )
+  assert(progressGradientEnd[0] > 160, `进度条填充色异常：${progressGradientEnd}`)
+  assert(progressGradientEnd[2] < 90, `进度条填充色异常：${progressGradientEnd}`)
+  assert(
+    progressBackgroundPixel[0] < 60 &&
+      progressBackgroundPixel[1] < 60 &&
+      progressBackgroundPixel[2] < 60,
+    `进度条背景色异常：${progressBackgroundPixel}`
+  )
+
   log('验证一键删静音 UI 流程…')
   await page.keyboard.press('Escape')
   await page.waitForSelector('[data-testid="export-dialog"]', { state: 'detached', timeout: 10_000 })
@@ -408,6 +527,7 @@ try {
   if (!failed) {
     for (const file of [
       'editor.png',
+      'progress-bar-dialog.png',
       'ai-transcript.png',
       'ai-dialog.png',
       'export-dialog.png',

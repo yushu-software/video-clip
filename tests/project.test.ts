@@ -56,6 +56,37 @@ describe('normalizeProject', () => {
     expect(project.markers).toEqual([])
     expect(project.id).toBeTruthy()
   })
+
+  it('migrates legacy chapter-based progress bar settings to editable segments', () => {
+    const project = normalizeProject({
+      tracks: [
+        {
+          kind: 'video',
+          clips: [{ sourcePath: 'C:/a.mp4', inPoint: 0, outPoint: 10, start: 0 }]
+        }
+      ],
+      markers: [{ id: 'm1', time: 2, title: '开场', color: '#111111' }],
+      progressBar: { enabled: true, leadTitle: '开篇' }
+    })
+    expect(project.progressBar.segments.map((s) => [s.start, s.end, s.text])).toEqual([
+      [0, 2, '开篇'],
+      [2, 10, '开场']
+    ])
+  })
+
+  it('keeps an explicitly empty progress bar segment table empty', () => {
+    const project = normalizeProject({
+      tracks: [
+        {
+          kind: 'video',
+          clips: [{ sourcePath: 'C:/a.mp4', inPoint: 0, outPoint: 10, start: 0 }]
+        }
+      ],
+      markers: [{ id: 'm1', time: 2, title: '开场', color: '#111111' }],
+      progressBar: { enabled: true, segments: [] }
+    })
+    expect(project.progressBar.segments).toEqual([])
+  })
 })
 
 describe('createEmptyProject', () => {

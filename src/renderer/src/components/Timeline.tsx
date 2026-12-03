@@ -356,10 +356,9 @@ export function Timeline({ onAddMarker }: { onAddMarker: () => void }): ReactEle
           合拢
         </button>
         <div className="toolbar-divider" />
-        <button className="tool-btn accent" onClick={onAddMarker} title="在播放头处添加章节 (M)" data-testid="add-marker-button">
+        <button className="tool-btn accent" onClick={onAddMarker} title="在播放头处添加章节" data-testid="add-marker-button">
           <Icon name="flag" />
           章节
-          <kbd>M</kbd>
         </button>
         <button
           className="tool-btn"

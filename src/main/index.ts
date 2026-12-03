@@ -1,4 +1,5 @@
 import { app, BrowserWindow, Menu, session } from 'electron'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { registerIpc, type MainServices } from './ipc'
 import { handleMediaProtocol, registerMediaScheme } from './protocol'
@@ -21,6 +22,13 @@ if (!gotLock) {
 let mainWindow: BrowserWindow | null = null
 let services: MainServices | null = null
 
+function appIconPath(): string | undefined {
+  const candidate = app.isPackaged
+    ? path.join(process.resourcesPath, 'icon.png')
+    : path.join(app.getAppPath(), 'resources', 'icon.png')
+  return existsSync(candidate) ? candidate : undefined
+}
+
 function createWindow(): void {
   // E2E 模式使用 15×15 置顶角落窗口，避免测试窗口遮挡用户桌面；
   // 页面通过 CDP Emulation 获得正常的测试视口。
@@ -38,6 +46,7 @@ function createWindow(): void {
     show: false,
     backgroundColor: '#0b0d10',
     title: 'VideoClip — 通用视频剪辑器',
+    icon: appIconPath(),
     webPreferences: {
       preload: path.join(__dirname, '../preload/index.js'),
       sandbox: true,
@@ -85,6 +94,7 @@ if (gotLock) {
   })
 
   app.whenReady().then(() => {
+    if (process.platform === 'win32') app.setAppUserModelId('com.meiyunchao.videoclip')
     Menu.setApplicationMenu(null)
 
     session.defaultSession.setPermissionRequestHandler((_wc, _permission, callback) => {

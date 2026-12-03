@@ -40,6 +40,9 @@ export async function saveProject(project: Project): Promise<SaveProjectResult> 
     await fs.writeFile(temp, JSON.stringify(payload, null, 2), 'utf8')
     await fs.rename(temp, target)
     registerMediaPaths(normalized.media.map((m) => m.path))
+    if (normalized.progressBar.iconPath) {
+      registerMediaPaths([normalized.progressBar.iconPath])
+    }
     return { ok: true, path: target }
   } catch (error) {
     return { ok: false, error: error instanceof Error ? error.message : String(error) }
@@ -53,6 +56,9 @@ export async function loadProject(id: string): Promise<Project | null> {
     const project = normalizeProject(JSON.parse(raw))
     registerMediaPaths(project.media.map((m) => m.path))
     registerMediaPaths(project.tracks.flatMap((t) => t.clips.map((c) => c.sourcePath)))
+    if (project.progressBar.iconPath) {
+      registerMediaPaths([project.progressBar.iconPath])
+    }
     return project
   } catch {
     return null

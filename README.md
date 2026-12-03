@@ -3,8 +3,9 @@
 Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。当前版本包含：
 
 1. **基础剪辑 + FFmpeg 导出**：时间轴、预览播放、分割 / 裁剪 / 移动片段、H.264 MP4 导出，并验证 FFmpeg sidecar 调度稳定性（任务队列、进度、取消、硬件编码回退）。
-2. **章节进度条**：章节标记数据模型、时间轴旗标、播放器进度条分段色条、章节编辑与持久化，可选写入 MP4 章节元数据。
-3. **AI 辅助粗剪**：FFmpeg 一键删静音、faster-whisper 转录 + 按文本粗剪 / 填充词删除、Ollama 自动剪辑建议、CosyVoice 声音克隆子进程接口。
+2. **章节标记**：章节数据模型、时间轴旗标、播放器进度条分段色条、章节编辑与持久化，可选写入 MP4 章节元数据。
+3. **进度条图层**：可配置的烧录式进度条（颜色、尺寸、字体、图标、分段文字），播放器实时叠加预览，导出时由 FFmpeg 合成到画面。
+4. **AI 辅助粗剪**：FFmpeg 一键删静音、faster-whisper 转录 + 按文本粗剪 / 填充词删除、Ollama 自动剪辑建议、CosyVoice 声音克隆子进程接口。
 
 ![编辑器界面](docs/screenshots/editor.png)
 
@@ -21,8 +22,22 @@ Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。当前版本
 - `ChapterMarker { id, time, title, color }` 数据模型，随项目 JSON 持久化
 - 时间轴标尺显示章节旗标，双击旗标可编辑
 - 播放器进度条直接渲染章节分段色条，点击 / 拖动即可定位
-- 属性面板内联编辑标题、时间、颜色；按 `M` 在播放头添加章节
+- 属性面板内联编辑标题、时间、颜色；点击时间轴「章节」按钮在播放头添加
 - 导出时可选择写入 MP4 chapters（FFMETADATA1）；若首个章节不在 0 秒，会补写“片头”章节，使 MP4 章节结构与进度条分段一致
+
+### 进度条图层
+![进度条配置](docs/screenshots/progress-bar-dialog.png)
+
+编辑器的章节色条只是参考；这里是把进度条**真正叠加进视频画面**的图层：
+
+- 顶部「进度条」按钮或 `Ctrl+Shift+B` 打开配置面板，播放器实时预览
+- 默认药丸圆角 + 白色边框 + 橙棕渐变填充 + 白色粗体文字；宽度始终与画面等宽（自适应）
+- 位置（顶部/底部）、高度、边距（默认 10）、字号、圆角、边框颜色/粗细、反向进度、进度/背景/边框/分隔线/文字颜色；进度条颜色为渐变末端
+- 独立分段表格：开始/结束时间、文本内容均可直接编辑；支持添加行、删除最后一行、清空表格，并可一键从项目章节导入
+- 可选图标（PNG / JPG / GIF / WebP / AVIF / MP4），跟随进度末端移动，可设置尺寸与偏移
+- 进度条宽度自动跟随画面（100%），高度/字号/边距以 1080p 为基准等比缩放
+- 导出时 FFmpeg 用「颜色源 + geq 时间遮罩 + overlay」实现动态填充，并叠加分隔线、文字、图标；导出面板可临时关闭
+- 详细说明见 [docs/progress-bar.md](docs/progress-bar.md)
 
 ### 导出
 ![导出面板](docs/screenshots/export.png)
@@ -93,7 +108,7 @@ src/
     exporter.ts    FFmpeg 任务队列与进度解析
     ai/            Python 桥、静音、Whisper、Ollama、CosyVoice、AI 设置
   preload/         contextBridge 白名单
-  shared/          类型、时间轴运算、切割内核、AI 规则、导出计划（纯函数）
+  shared/          类型、时间轴运算、切割内核、进度条几何、AI 规则、导出计划（纯函数）
   renderer/        React UI、Zustand store、样式
 resources/python/  capabilities / whisper_worker / tts_worker
 tests/             单元测试 + 真实 FFmpeg 集成测试
@@ -163,7 +178,9 @@ npm run dist
 >   npx electron-builder --win --dir -c.electronDist=node_modules/electron/dist
 > ```
 
-`electron-builder` 通过 `extraResources` 把 `resources/bin` 复制到安装目录的 `resources/bin`，启动时优先使用捆绑二进制；若缺少 DLL 或启动失败会自动回退系统 PATH。安装包未签名，SmartScreen 可能提示“仍要运行”；当前未配置自定义应用图标，使用 Electron 默认图标。
+`electron-builder` 通过 `extraResources` 把 `resources/bin` 复制到安装目录的 `resources/bin`，启动时优先使用捆绑二进制；若缺少 DLL 或启动失败会自动回退系统 PATH。安装包未签名，SmartScreen 可能提示“仍要运行”。
+
+应用图标由 [resources/icon.svg](resources/icon.svg) 渲染生成 `resources/icon.png`（窗口图标）和 `resources/icon.ico`（Windows 安装包 / 便携版图标）；修改 SVG 后运行 `npm run icon:generate` 重新生成。
 
 已验证 `--dir` 打包产物（`release/win-unpacked`）可启动，并确认使用 `resources/bin/win32-x64/ffmpeg.exe` 完成 QSV 硬件导出。
 
@@ -205,7 +222,8 @@ npm run dist
 ```
 
 - 片段时长为 `outPoint - inPoint`，在时间轴上的位置由 `start` 显式给出，因此允许空隙。
-- 章节标记不参与视频时长计算，仅用于进度条分段和可选元数据导出。
+- 章节标记不参与视频时长计算，仅用于编辑器章节色条和可选元数据导出；进度条图层使用独立的可编辑分段表格（可从章节导入）。
+- 新版本项目 JSON 还包含 `progressBar` 图层配置；旧项目加载时会自动补全默认值（默认关闭），不会影响既有剪辑。
 
 导出 filter graph 示例（一段素材 + 空隙黑场 + 静音补轨）：
 
@@ -261,7 +279,6 @@ git push origin main --tags
 | `S` | 在播放头处分割 |
 | `Delete` | 删除选中片段（保留空隙） |
 | `Shift + Delete` | 删除并合拢后续片段 |
-| `M` | 在播放头处添加章节 |
 | `← / →` | 逐帧后退 / 前进 |
 | `Shift + ← / →` | 后退 / 前进 1 秒 |
 | `Home / End` | 跳到时间轴开头 / 结尾 |
@@ -270,19 +287,20 @@ git push origin main --tags
 | `Ctrl + O` | 项目库 |
 | `Ctrl + I` | 导入媒体 |
 | `Ctrl + E` | 导出 |
+| `Ctrl + Shift + B` | 打开进度条图层配置 |
 | `Ctrl + Shift + A` | 打开 AI 剪辑面板 |
 
 ## 测试与验证
 
 ```bash
 npm run typecheck   # 主进程 / 渲染进程 TypeScript 类型检查
-npm test            # 70 个单元测试 + 3 个真实 FFmpeg 集成测试
+npm test            # 90 个单元测试 + 4 个真实 FFmpeg 集成测试
 npm run e2e         # 构建后启动真实 Electron 走完整流程
 ```
 
-- **70 个单元测试**：时间轴分割 / 裁剪 / 移动 / 重叠消解 / 合拢删除、章节分段、时间码、项目 JSON 容错、波纹切割与源时间映射、填充词 / 转录空档检测、AI 建议校验、静音日志解析、导出参数与 FFMETADATA 转义。
-- **3 个 FFmpeg 集成测试**：生成测试视频，真实执行导出的 `filter_complex`，用 ffprobe 校验编码、时长、空隙、无音轨补静音、章节元数据与帧数；另验证 `silencedetect` 的真实输出解析。
-- **端到端测试**：Playwright 启动 Electron，导入素材 → AI 能力探测 / 静音 IPC → 播放（校验自定义协议）→ 分割 → 拖动裁剪 → 添加两个章节 → 导出 → 用 ffprobe 校验 H.264/AAC、分辨率、时长与 MP4 章节标题。
+- **90 个单元测试**：时间轴分割 / 裁剪 / 移动 / 重叠消解 / 合拢删除、章节分段、时间码、项目 JSON 容错、波纹切割与源时间映射、填充词 / 转录空档检测、AI 建议校验、静音日志解析、进度条分段归一化 / 章节导入 / 几何 / FFmpeg 转义、旧项目分段迁移、导出参数与 FFMETADATA 转义。
+- **4 个 FFmpeg 集成测试**：生成测试视频，真实执行导出的 `filter_complex`，用 ffprobe 校验编码、时长、空隙、无音轨补静音、章节元数据与帧数；验证 `silencedetect` 的真实输出；烧录进度条并采样导出帧，校验填充色/背景色与图标输入索引。
+- **端到端测试**：Playwright 启动 Electron，导入素材 → AI 能力探测 / 静音 IPC → 播放（校验自定义协议）→ 分割 → 拖动裁剪 → 添加两个章节 → 配置进度条图层（从章节导入分段、测试添加/删除行）→ 导出 → 用 ffprobe 校验 H.264/AAC、分辨率、时长、MP4 章节标题，并采样导出画面确认进度条已烧录。
   - 测试窗口固定为 15×15 并位于屏幕左上角、不抢焦点；通过 CDP Emulation 提供 1440×900 的测试视口，因此不会遮挡或干扰桌面上的其他工作。
   - 会同时校验渲染进程未暴露 `require` / `process`，preload API 正常。
 
@@ -294,6 +312,7 @@ E2E 还会保存界面截图与导出结果截图到 `e2e/.tmp/artifacts/`。
 - 预览为顺序播放单 `<video>` 元素，跨源片段切换会有极短加载停顿；4K 素材建议后续加代理。
 - Chromium 预览能力受限：MP4(H.264/AAC)、WebM、部分 MOV 可直接预览；MKV 或 ProRes 等编码可能只支持导出、无法预览。
 - 无音频波形显示、无片段缩略图胶片带。
+- 进度条渐变为单色自动加深，暂不支持多色段/多角度渐变；边框为单色描边；图标无 alpha 通道时会遮挡下方画面；详细限制见 [docs/progress-bar.md](docs/progress-bar.md)。
 - AI 能力依赖本机环境：Whisper / CosyVoice 需要 Python，AI 建议需要 Ollama；应用内会显示检测结果和安装指引。
 - 声音克隆使用官方 PyTorch 推理；CosyVoice 没有官方纯 ONNX 端到端导出，评估详见 [docs/ai.md](docs/ai.md)。
 - 配音输出为独立 WAV；时间轴目前只有视频轨道，暂不支持把 TTS 音频直接混入导出。

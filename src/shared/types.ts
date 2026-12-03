@@ -57,6 +57,51 @@ export interface ChapterMarker {
   color: string
 }
 
+export interface ProgressBarSegment {
+  id: string
+  /** 时间轴时间（秒） */
+  start: number
+  end: number
+  text: string
+}
+
+/**
+ * 进度条图层配置。尺寸/字号/偏移均以 1080p 为基准，
+ * 渲染时按输出高度等比缩放。
+ */
+export interface ProgressBarSettings {
+  enabled: boolean
+  position: 'top' | 'bottom'
+  /** 进度条高度（1080p 基准像素）；宽度始终自适应画面宽度 */
+  heightPx: number
+  /** 距离画面顶部/底部的边距（1080p 基准像素） */
+  marginPx: number
+  fillColor: string
+  backgroundColor: string
+  /** 整体边框线颜色 */
+  borderColor: string
+  /** 边框线粗细（1080p 基准像素，0 表示无边框） */
+  borderWidthPx: number
+  /** 圆角半径（1080p 基准像素，最大为条高的一半） */
+  cornerRadiusPx: number
+  separatorColor: string
+  textColor: string
+  /** 空字符串表示自动选择系统字体 */
+  fontPath: string
+  fontSizePx: number
+  reverse: boolean
+  showLabels: boolean
+  /** 独立的分段表格，可自由编辑开始/结束/文字 */
+  segments: ProgressBarSegment[]
+  showIcon: boolean
+  iconPath: string
+  iconWidthPx: number
+  iconHeightPx: number
+  /** 图标相对进度条末端的偏移（1080p 基准像素） */
+  iconOffsetXPx: number
+  iconOffsetYPx: number
+}
+
 export interface Project {
   id: string
   name: string
@@ -69,6 +114,8 @@ export interface Project {
   tracks: Track[]
   /** 章节标记。与项目同源持久化，不参与视频时长计算。 */
   markers: ChapterMarker[]
+  /** 进度条叠加图层（导出时烧录进画面） */
+  progressBar: ProgressBarSettings
 }
 
 export interface ProjectSummary {

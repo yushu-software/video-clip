@@ -1,4 +1,9 @@
 import { CHAPTER_COLORS } from './types'
+import {
+  defaultProgressBarSettings,
+  normalizeProgressBarSettings,
+  segmentsFromChapters
+} from './progressBar'
 import type { ChapterMarker, Clip, MediaInfo, Project, ProjectSettings, Track } from './types'
 
 export function newId(): string {
@@ -22,7 +27,8 @@ export function createEmptyProject(name = '未命名项目'): Project {
     settings: defaultSettings(),
     media: [],
     tracks: [{ id: newId(), kind: 'video', name: '视频轨道', clips: [] }],
-    markers: []
+    markers: [],
+    progressBar: defaultProgressBarSettings()
   }
 }
 
@@ -130,6 +136,26 @@ export function normalizeProject(raw: unknown): Project {
   const fps = isFiniteNumber(settings.fps) && settings.fps >= 1 && settings.fps <= 240 ? settings.fps : 30
   const quality = settings.quality === 'high' || settings.quality === 'fast' ? settings.quality : 'balanced'
 
+  const progressBar = normalizeProgressBarSettings(input.progressBar)
+  const progressBarRaw =
+    input.progressBar && typeof input.progressBar === 'object'
+      ? (input.progressBar as unknown as Record<string, unknown>)
+      : null
+  // 旧版本的分段由章节推导，没有 segments 字段；迁移时生成一次可编辑表格
+  if (!progressBarRaw || !('segments' in progressBarRaw)) {
+    const duration = clips.reduce(
+      (max, clip) => Math.max(max, clip.start + (clip.outPoint - clip.inPoint)),
+      0
+    )
+    if (duration > 0 && markers.length > 0) {
+      const leadTitle =
+        typeof progressBarRaw?.leadTitle === 'string' && progressBarRaw.leadTitle.trim()
+          ? progressBarRaw.leadTitle.trim()
+          : '片头'
+      progressBar.segments = segmentsFromChapters(markers, duration, leadTitle)
+    }
+  }
+
   return {
     id: typeof input.id === 'string' && /^[\w-]+$/.test(input.id) ? input.id : base.id,
     name: base.name,
@@ -146,7 +172,8 @@ export function normalizeProject(raw: unknown): Project {
         clips
       }
     ],
-    markers
+    markers,
+    progressBar
   }
 }
 

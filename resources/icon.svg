@@ -1,0 +1,81 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#102338"/>
+      <stop offset="0.55" stop-color="#081624"/>
+      <stop offset="1" stop-color="#040b13"/>
+    </linearGradient>
+    <radialGradient id="bgGlow" cx="0.28" cy="0.18" r="0.85">
+      <stop offset="0" stop-color="#1d4f86" stop-opacity="0.55"/>
+      <stop offset="0.55" stop-color="#0a1a2b" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="film" x1="0.05" y1="0" x2="0.95" y2="1">
+      <stop offset="0" stop-color="#37a4ff"/>
+      <stop offset="0.48" stop-color="#1682ff"/>
+      <stop offset="1" stop-color="#075bea"/>
+    </linearGradient>
+    <linearGradient id="filmShine" x1="0" y1="0" x2="0.8" y2="1">
+      <stop offset="0" stop-color="#a6e2ff" stop-opacity="0.5"/>
+      <stop offset="0.38" stop-color="#4aaeff" stop-opacity="0.12"/>
+      <stop offset="1" stop-color="#0037a8" stop-opacity="0.28"/>
+    </linearGradient>
+    <linearGradient id="blade" x1="0" y1="0" x2="0.7" y2="1">
+      <stop offset="0" stop-color="#ffffff"/>
+      <stop offset="0.55" stop-color="#f2f8ff"/>
+      <stop offset="1" stop-color="#d8eaff"/>
+    </linearGradient>
+    <filter id="glow" x="-35%" y="-35%" width="170%" height="170%">
+      <feGaussianBlur stdDeviation="20" result="blur"/>
+      <feMerge>
+        <feMergeNode in="blur"/>
+        <feMergeNode in="SourceGraphic"/>
+      </feMerge>
+    </filter>
+    <clipPath id="card">
+      <rect width="1024" height="1024" rx="228"/>
+    </clipPath>
+  </defs>
+
+  <g clip-path="url(#card)">
+    <rect width="1024" height="1024" fill="url(#bg)"/>
+    <rect width="1024" height="1024" fill="url(#bgGlow)"/>
+    <rect x="9" y="9" width="1006" height="1006" rx="221" fill="none" stroke="#23446a" stroke-width="5" opacity="0.55"/>
+
+    <!-- 胶片 -->
+    <rect x="148" y="270" width="728" height="478" rx="58" fill="url(#film)"/>
+    <rect x="148" y="270" width="728" height="478" rx="58" fill="url(#filmShine)"/>
+    <rect x="148" y="270" width="728" height="478" rx="58" fill="none" stroke="#7ac6ff" stroke-width="3" opacity="0.35"/>
+
+    <!-- 齿孔 -->
+    <g fill="#06172a">
+      <rect x="248" y="320" width="92" height="52" rx="14"/>
+      <rect x="394" y="320" width="92" height="52" rx="14"/>
+      <rect x="540" y="320" width="92" height="52" rx="14"/>
+      <rect x="686" y="320" width="92" height="52" rx="14"/>
+      <rect x="248" y="648" width="92" height="52" rx="14"/>
+      <rect x="394" y="648" width="92" height="52" rx="14"/>
+      <rect x="540" y="648" width="92" height="52" rx="14"/>
+      <rect x="686" y="648" width="92" height="52" rx="14"/>
+    </g>
+
+    <!-- 剪刀光晕 -->
+    <g filter="url(#glow)" opacity="0.85">
+      <line x1="716" y1="316" x2="474" y2="752" stroke="#a9d8ff" stroke-width="46" stroke-linecap="round"/>
+      <line x1="414" y1="466" x2="752" y2="752" stroke="#a9d8ff" stroke-width="46" stroke-linecap="round"/>
+      <circle cx="502" cy="804" r="94" fill="#07111d" stroke="#d7efff" stroke-width="42"/>
+      <circle cx="756" cy="804" r="94" fill="#07111d" stroke="#d7efff" stroke-width="42"/>
+    </g>
+
+    <!-- 剪刀本体 -->
+    <g>
+      <circle cx="502" cy="804" r="92" fill="#07121f" stroke="url(#blade)" stroke-width="44"/>
+      <circle cx="756" cy="804" r="92" fill="#07121f" stroke="url(#blade)" stroke-width="44"/>
+      <line x1="716" y1="316" x2="474" y2="752" stroke="url(#blade)" stroke-width="44" stroke-linecap="round"/>
+      <line x1="414" y1="466" x2="752" y2="752" stroke="url(#blade)" stroke-width="44" stroke-linecap="round"/>
+      <line x1="704" y1="334" x2="500" y2="704" stroke="#ffffff" stroke-width="12" stroke-linecap="round" opacity="0.65"/>
+      <line x1="430" y1="482" x2="720" y2="730" stroke="#ffffff" stroke-width="10" stroke-linecap="round" opacity="0.5"/>
+      <circle cx="607" cy="616" r="24" fill="#ffffff"/>
+      <circle cx="607" cy="616" r="10" fill="#0a6dff"/>
+    </g>
+  </g>
+</svg>

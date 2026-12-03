@@ -1,6 +1,15 @@
 import { create } from 'zustand'
-import type { ChapterMarker, Clip, MediaInfo, Project, ProjectSettings, ToastKind } from '@shared/types'
+import type {
+  ChapterMarker,
+  Clip,
+  MediaInfo,
+  ProgressBarSettings,
+  Project,
+  ProjectSettings,
+  ToastKind
+} from '@shared/types'
 import { createEmptyProject, newId } from '@shared/project'
+import { normalizeProgressBarSettings } from '@shared/progressBar'
 import {
   MIN_CLIP_DURATION,
   clamp,
@@ -79,6 +88,7 @@ interface EditorState {
   /** AI / 规则建议：同一素材的删除区间 + 章节（源时间）一次性应用。 */
   applyAiEdits: (edit: AiTimelineEdit) => EditResult | null
   setSettings: (patch: Partial<ProjectSettings>) => void
+  setProgressBar: (patch: Partial<ProgressBarSettings>) => void
   undo: () => void
   redo: () => void
   setMissingPaths: (paths: string[]) => void
@@ -464,6 +474,15 @@ export const useEditor = create<EditorState>((set, get) => {
         quality: patch.quality ?? importSettings.quality
       }
       applyProject({ ...state.project, settings: next }, false)
+    },
+
+    setProgressBar: (patch) => {
+      const state = get()
+      const progressBar = normalizeProgressBarSettings({
+        ...state.project.progressBar,
+        ...patch
+      })
+      applyProject({ ...state.project, progressBar }, false)
     },
 
     undo: () => {

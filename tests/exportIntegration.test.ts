@@ -1,5 +1,5 @@
 import { spawnSync } from 'node:child_process'
-import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
@@ -9,6 +9,24 @@ import {
   buildExportPlan,
   buildFfmpegArgs
 } from '../src/shared/exportPlan'
+import { defaultProgressBarSettings } from '../src/shared/progressBar'
+
+function resolveFont(): string | null {
+  const candidates =
+    process.platform === 'win32'
+      ? [
+          path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'msyh.ttc'),
+          path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'simhei.ttf'),
+          path.join(process.env.WINDIR || 'C:\\Windows', 'Fonts', 'arial.ttf')
+        ]
+      : process.platform === 'darwin'
+        ? ['/System/Library/Fonts/PingFang.ttc', '/System/Library/Fonts/Helvetica.ttc']
+        : [
+            '/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf',
+            '/usr/share/fonts/truetype/liberation/LiberationSans-Regular.ttf'
+          ]
+  return candidates.find((candidate) => existsSync(candidate)) ?? null
+}
 
 function resolveTool(name: string): string | null {
   const result = spawnSync(name, ['-version'], { encoding: 'utf8' })
@@ -148,6 +166,171 @@ describe.skipIf(!ffmpeg || !ffprobe)('ffmpeg export integration', () => {
       expect(info.chapters[0].tags.title).toBe('开场 = 1')
       expect(info.chapters[1].tags.title).toBe('无音轨片段;测试')
       expect(parseFloat(info.chapters[1].start_time)).toBeCloseTo(3, 1)
+    },
+    120_000
+  )
+
+  const fontFile = resolveFont()
+
+  it.skipIf(!fontFile)(
+    'burns an animated progress bar, labels and icon into the exported video',
+    () => {
+      const source = path.join(workDir, 'progress-source.mp4')
+      const icon = path.join(workDir, 'progress-icon.png')
+      const output = path.join(workDir, 'progress-out.mp4')
+      const chapterFile = path.join(workDir, 'progress-chapters.txt')
+
+      const generated = spawnSync(
+        ffmpeg!,
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'testsrc2=size=320x180:rate=30:duration=5',
+          '-c:v',
+          'libx264',
+          '-preset',
+          'ultrafast',
+          '-pix_fmt',
+          'yuv420p',
+          source
+        ],
+        { encoding: 'utf8' }
+      )
+      expect(generated.status, generated.stderr).toBe(0)
+
+      const iconResult = spawnSync(
+        ffmpeg!,
+        [
+          '-hide_banner',
+          '-loglevel',
+          'error',
+          '-y',
+          '-f',
+          'lavfi',
+          '-i',
+          'color=c=red:s=16x16',
+          '-frames:v',
+          '1',
+          icon
+        ],
+        { encoding: 'utf8' }
+      )
+      expect(iconResult.status, iconResult.stderr).toBe(0)
+
+      const clips = [makeClip('c1', source, 5, 0, 0, 5)]
+      const markers: ChapterMarker[] = [
+        { id: 'm1', time: 2.5, title: '开场: A, 100%', color: '#111111' },
+        { id: 'm2', time: 4, title: '正文', color: '#222222' }
+      ]
+      const settings = {
+        ...defaultProgressBarSettings(true),
+        showIcon: true,
+        iconPath: icon,
+        heightPx: 64,
+        marginPx: 0,
+        fontSizePx: 26,
+        segments: [
+          { id: 'lead', start: 0, end: 2.5, text: '片头' },
+          { id: 'm1', start: 2.5, end: 4, text: '开场: A, 100%' },
+          { id: 'm2', start: 4, end: 5, text: '正文' }
+        ]
+      }
+      const plan = buildExportPlan(
+        clips,
+        [makeMedia(source, 5, false)],
+        { width: 320, height: 180, fps: 30, quality: 'fast' },
+        { settings, fontFile: fontFile!, iconFile: icon }
+      )
+      expect(plan.inputCount).toBe(2)
+      expect(plan.filterGraph).toContain('[concatv]')
+      expect(plan.filterGraph).toContain('drawbox=')
+      expect(plan.filterGraph).toContain('overlay=')
+
+      const metadata = buildChapterMetadata(markers, plan.duration)
+      expect(metadata).toBeTruthy()
+      writeFileSync(chapterFile, metadata!, 'utf8')
+
+      const args = buildFfmpegArgs(plan, {
+        outputPath: output,
+        encoder: 'libx264',
+        quality: 'fast',
+        chapterFile
+      })
+      const render = spawnSync(ffmpeg!, args, { encoding: 'utf8', timeout: 120_000 })
+      expect(render.status, render.stderr).toBe(0)
+      expect(statSync(output).size).toBeGreaterThan(1000)
+
+      const probe = spawnSync(
+        ffprobe!,
+        [
+          '-v',
+          'error',
+          '-print_format',
+          'json',
+          '-show_format',
+          '-show_chapters',
+          output
+        ],
+        { encoding: 'utf8' }
+      )
+      expect(probe.status, probe.stderr).toBe(0)
+      const info = JSON.parse(probe.stdout) as {
+        format: { duration: string }
+        chapters: { tags: { title: string } }[]
+      }
+      expect(parseFloat(info.format.duration)).toBeCloseTo(5, 1)
+      expect(info.chapters).toHaveLength(3)
+      expect(info.chapters.map((chapter) => chapter.tags.title)).toEqual([
+        '片头',
+        '开场: A, 100%',
+        '正文'
+      ])
+
+      // 320x180 下进度条全宽、底部贴边：y=169..180；t=2s 时填充 40%
+      const samplePixel = (x: number, y: number): number[] => {
+        const result = spawnSync(
+          ffmpeg!,
+          [
+            '-hide_banner',
+            '-loglevel',
+            'error',
+            '-ss',
+            '2',
+            '-i',
+            output,
+            '-frames:v',
+            '1',
+            '-vf',
+            `crop=1:1:${x}:${y},format=rgb24`,
+            '-f',
+            'rawvideo',
+            '-'
+          ],
+          { encoding: null }
+        )
+        expect(result.status).toBe(0)
+        return Array.from(result.stdout as Buffer).slice(0, 3)
+      }
+      // yuv420 下 overlay 的 y 可能对齐到偶数行，边框会落在 168 或 169 行
+      const borderPixels = [samplePixel(40, 168), samplePixel(40, 169)]
+      const gradientStart = samplePixel(20, 170)
+      const gradientEnd = samplePixel(118, 170)
+      const backgroundPixel = samplePixel(300, 170)
+      expect(
+        borderPixels.some((pixel) => pixel.every((channel) => channel > 140))
+      ).toBe(true)
+      expect(gradientEnd[0]).toBeGreaterThan(gradientStart[0] + 60)
+      expect(gradientEnd[1]).toBeGreaterThan(gradientStart[1] + 30)
+      expect(gradientEnd[0]).toBeGreaterThan(160)
+      expect(gradientEnd[2]).toBeLessThan(90)
+      expect(backgroundPixel[0]).toBeLessThan(60)
+      expect(backgroundPixel[1]).toBeLessThan(60)
+      expect(backgroundPixel[2]).toBeLessThan(60)
     },
     120_000
   )

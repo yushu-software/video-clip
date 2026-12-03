@@ -1,5 +1,17 @@
-import type { ChapterMarker, Clip, EncoderId, ExportQuality, MediaInfo } from './types'
+import type {
+  ChapterMarker,
+  Clip,
+  EncoderId,
+  ExportQuality,
+  MediaInfo,
+  ProgressBarSettings
+} from './types'
 import { clipDuration, sortClips } from './timeline'
+import {
+  buildProgressBarChains,
+  progressBarIconInputArgs,
+  renderableSegments
+} from './progressBar'
 
 export interface ExportRenderOptions {
   width: number
@@ -15,6 +27,13 @@ export interface PlanSegment {
   clip?: Clip
   inputIndex?: number
   hasAudio?: boolean
+}
+
+/** 导出时烧录进度条所需的已解析资源（字体/图标由主进程校验路径）。 */
+export interface ProgressBarRenderInput {
+  settings: ProgressBarSettings
+  fontFile: string | null
+  iconFile: string | null
 }
 
 export interface ExportPlan {
@@ -43,7 +62,8 @@ function even(value: number): number {
 export function buildExportPlan(
   clips: Clip[],
   media: MediaInfo[],
-  options: ExportRenderOptions
+  options: ExportRenderOptions,
+  progressBar?: ProgressBarRenderInput | null
 ): ExportPlan {
   const width = even(options.width)
   const height = even(options.height)
@@ -98,6 +118,15 @@ export function buildExportPlan(
     }
   }
 
+  const totalDuration = segments.reduce((sum, segment) => sum + segment.duration, 0)
+  const progressEnabled = Boolean(progressBar?.settings.enabled)
+  let progressIconIndex: number | null = null
+  if (progressEnabled && progressBar?.iconFile) {
+    inputArgs.push(...progressBarIconInputArgs(progressBar.iconFile))
+    progressIconIndex = inputCount
+    inputCount += 1
+  }
+
   const chains: string[] = []
   const concatLabels: string[] = []
   const audioFormat = 'aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo'
@@ -130,11 +159,29 @@ export function buildExportPlan(
     concatLabels.push(`[v${index}][a${index}]`)
   })
 
-  chains.push(`${concatLabels.join('')}concat=n=${segments.length}:v=1:a=1[outv][outa]`)
+  const concatLabel = progressEnabled ? 'concatv' : 'outv'
+  chains.push(`${concatLabels.join('')}concat=n=${segments.length}:v=1:a=1[${concatLabel}][outa]`)
+
+  if (progressEnabled && progressBar) {
+    const barSegments = renderableSegments(progressBar.settings.segments, totalDuration)
+    chains.push(
+      ...buildProgressBarChains({
+        settings: progressBar.settings,
+        segments: barSegments,
+        duration: totalDuration,
+        width,
+        height,
+        fps,
+        fontFile: progressBar.fontFile,
+        inputLabel: concatLabel,
+        iconInputIndex: progressIconIndex
+      })
+    )
+  }
 
   return {
     segments,
-    duration: segments.reduce((sum, s) => sum + s.duration, 0),
+    duration: totalDuration,
     inputArgs,
     inputCount,
     filterGraph: chains.join(';'),

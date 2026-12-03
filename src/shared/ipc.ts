@@ -40,6 +40,9 @@ export const IPC = {
   aiVoiceDelete: 'ai:voice-delete',
   aiProgress: 'ai:progress',
 
+  progressBarPickAsset: 'progress-bar:pick-asset',
+  progressBarDefaultFont: 'progress-bar:default-font',
+
   appInfo: 'app:info'
 } as const
 

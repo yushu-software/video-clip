@@ -252,7 +252,7 @@ export function Inspector({ onAddMarker }: { onAddMarker: () => void }): ReactEl
           <span>
             章节 <span className="panel-count">{project.markers.length}</span>
           </span>
-          <button className="icon-btn small" onClick={onAddMarker} title="在播放头处添加章节 (M)" data-testid="inspector-add-marker">
+          <button className="icon-btn small" onClick={onAddMarker} title="在播放头处添加章节" data-testid="inspector-add-marker">
             <Icon name="plus" size={15} />
           </button>
         </div>
@@ -261,7 +261,7 @@ export function Inspector({ onAddMarker }: { onAddMarker: () => void }): ReactEl
           <div className="chapters-empty">
             <Icon name="flag" size={18} />
             <p>还没有章节标记</p>
-            <span>按 M 或点击 + 在播放头处添加，章节会显示在播放器进度条下方。</span>
+            <span>点击 + 或使用时间轴工具栏的「章节」按钮，在播放头处添加章节。</span>
           </div>
         ) : (
           <div className="chapter-list">

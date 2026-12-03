@@ -18,6 +18,7 @@ import { ProjectDialog } from './components/ProjectDialog'
 import { ExportDialog } from './components/ExportDialog'
 import { ChapterDialog } from './components/ChapterDialog'
 import { AiDialog } from './components/AiDialog'
+import { ProgressBarDialog } from './components/ProgressBarDialog'
 import { UpdateBanner } from './components/UpdateBanner'
 import { Toasts } from './components/Toasts'
 import { Icon } from './components/Icon'
@@ -54,6 +55,7 @@ export function App(): ReactElement {
   const [chapterOpen, setChapterOpen] = useState(false)
   const [chapterMarkerId, setChapterMarkerId] = useState<string | null>(null)
   const [aiOpen, setAiOpen] = useState(false)
+  const [progressBarOpen, setProgressBarOpen] = useState(false)
   const [dragActive, setDragActive] = useState(false)
   const bootRef = useRef(false)
 
@@ -181,7 +183,7 @@ export function App(): ReactElement {
     const onKey = (event: KeyboardEvent): void => {
       const target = event.target as HTMLElement | null
       if (target?.closest('input, textarea, select, [contenteditable="true"]')) return
-      if (projectOpen || exportOpen || chapterOpen || aiOpen) return
+      if (projectOpen || exportOpen || chapterOpen || aiOpen || progressBarOpen) return
 
       const store = useEditor.getState()
       const mod = event.ctrlKey || event.metaKey
@@ -210,6 +212,9 @@ export function App(): ReactElement {
         } else if (key === 'a' && event.shiftKey) {
           event.preventDefault()
           setAiOpen(true)
+        } else if (key === 'b' && event.shiftKey) {
+          event.preventDefault()
+          setProgressBarOpen(true)
         }
         return
       }
@@ -228,11 +233,6 @@ export function App(): ReactElement {
       if (event.key === 'Delete' || event.key === 'Backspace') {
         event.preventDefault()
         store.deleteSelectedClip(event.shiftKey)
-        return
-      }
-      if (key === 'm') {
-        event.preventDefault()
-        openAddChapter()
         return
       }
       if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
@@ -254,7 +254,16 @@ export function App(): ReactElement {
 
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
-  }, [projectOpen, exportOpen, chapterOpen, aiOpen, canExport, handleImport, openAddChapter])
+  }, [
+    projectOpen,
+    exportOpen,
+    chapterOpen,
+    aiOpen,
+    progressBarOpen,
+    canExport,
+    handleImport,
+    openAddChapter
+  ])
 
   return (
     <div className="app">
@@ -263,6 +272,7 @@ export function App(): ReactElement {
         onImport={handleImport}
         onExport={() => setExportOpen(true)}
         onOpenAi={() => setAiOpen(true)}
+        onOpenProgressBar={() => setProgressBarOpen(true)}
         canExport={canExport}
       />
 
@@ -293,6 +303,7 @@ export function App(): ReactElement {
       <ProjectDialog open={projectOpen} onClose={() => setProjectOpen(false)} />
       <ExportDialog open={exportOpen} onClose={() => setExportOpen(false)} />
       <AiDialog open={aiOpen} onClose={() => setAiOpen(false)} />
+      <ProgressBarDialog open={progressBarOpen} onClose={() => setProgressBarOpen(false)} />
       <ChapterDialog
         open={chapterOpen}
         markerId={chapterMarkerId}

@@ -1,6 +1,6 @@
 {
   "name": "video-clip",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "通用桌面视频剪辑器 — Electron + FFmpeg + React",
   "main": "./out/main/index.js",
   "author": "meiyunchao",
@@ -20,6 +20,7 @@
     "e2e": "npm run build && node e2e/run.mjs",
     "ffmpeg:prepare": "node scripts/prepare-ffmpeg.mjs",
     "ai:setup": "node scripts/setup-ai.mjs",
+    "icon:generate": "electron scripts/generate-icon.cjs",
     "package": "npm run build && electron-builder --win --dir",
     "dist": "npm run build && electron-builder --win --publish never",
     "release": "npm run build && electron-builder --win --publish always"
@@ -74,6 +75,10 @@
         "filter": [
           "**/*"
         ]
+      },
+      {
+        "from": "resources/icon.png",
+        "to": "icon.png"
       }
     ],
     "publish": [
@@ -85,6 +90,7 @@
       }
     ],
     "win": {
+      "icon": "resources/icon.ico",
       "target": [
         "nsis",
         "portable"

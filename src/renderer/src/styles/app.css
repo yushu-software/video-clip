@@ -3158,3 +3158,352 @@ kbd {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
+
+/* ---------- 进度条图层 ---------- */
+
+.progress-overlay-frame {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.progress-bar-overlay {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.pb-bar {
+  position: absolute;
+  overflow: hidden;
+  border-radius: 999px;
+}
+
+.pb-fill {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.pb-border {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.pb-separator {
+  position: absolute;
+  top: 0;
+}
+
+.pb-label {
+  position: absolute;
+  top: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  font-family: 'Microsoft YaHei UI', 'Microsoft YaHei', 'Segoe UI', system-ui, sans-serif;
+  font-weight: 700;
+  line-height: 1;
+  letter-spacing: 0.2px;
+}
+
+.pb-label-text {
+  display: block;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.pb-icon {
+  position: absolute;
+  display: block;
+  object-fit: fill;
+  pointer-events: none;
+}
+
+/* ---------- 进度条配置面板 ---------- */
+
+.progress-bar-dialog {
+  width: 920px;
+}
+
+.pb-body {
+  gap: 14px;
+}
+
+.pb-preview-card {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  padding: 13px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--panel-2);
+}
+
+.pb-preview-toolbar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.pb-preview-toolbar .checkbox-row {
+  height: 30px;
+  background: #0d1016;
+}
+
+.pb-preview-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 10.5px;
+  color: var(--muted);
+}
+
+.pb-preview-progress input[type='range'] {
+  width: 150px;
+  accent-color: var(--accent);
+}
+
+.pb-preview-progress .link-btn {
+  font-size: 10.5px;
+}
+
+.pb-preview-label {
+  color: var(--muted-2);
+}
+
+.pb-preview-spacer {
+  flex: 1;
+}
+
+.pb-preview-stage {
+  position: relative;
+  width: min(100%, 640px);
+  margin: 0 auto;
+  border-radius: 8px;
+  overflow: hidden;
+  background: #05070a;
+  border: 1px solid var(--border);
+}
+
+.pb-preview-backdrop {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  color: #222d3d;
+  background:
+    radial-gradient(circle at 30% 25%, rgba(110, 168, 254, 0.08), transparent 45%),
+    radial-gradient(circle at 75% 70%, rgba(61, 220, 151, 0.06), transparent 40%),
+    #06080c;
+  font-size: 10.5px;
+}
+
+.pb-preview-frame {
+  position: absolute;
+  overflow: hidden;
+  background:
+    linear-gradient(140deg, #223047 0%, #111722 48%, #271d2c 100%);
+  box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.04);
+}
+
+.pb-preview-frame::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background-image:
+    linear-gradient(rgba(255, 255, 255, 0.025) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(255, 255, 255, 0.025) 1px, transparent 1px);
+  background-size: 42px 42px;
+  opacity: 0.7;
+}
+
+.pb-preview-hint {
+  font-size: 10.5px;
+  color: var(--muted-3);
+}
+
+.pb-style-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.pb-icon-grid {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.pb-number-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.pb-number-row input {
+  min-width: 0;
+}
+
+.pb-number-row em {
+  font-style: normal;
+  font-size: 10.5px;
+  color: var(--muted-3);
+  flex-shrink: 0;
+}
+
+.pb-check {
+  align-self: end;
+}
+
+.pb-color-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 10px;
+}
+
+.pb-color-control {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 34px;
+  padding: 0 8px;
+  border-radius: 7px;
+  border: 1px solid var(--border-strong);
+  background: #0d1016;
+  color: var(--muted);
+  font-size: 10.5px;
+}
+
+.pb-color-control input[type='color'] {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+}
+
+.pb-asset-row {
+  display: flex;
+  gap: 10px;
+}
+
+.pb-asset-row .field {
+  flex: 1;
+}
+
+.pb-segment-note {
+  font-size: 10.5px;
+  color: var(--muted-3);
+  line-height: 1.6;
+}
+
+.pb-segment-head {
+  display: grid;
+  grid-template-columns: 24px 84px 84px minmax(0, 1fr) 28px;
+  gap: 8px;
+  padding: 0 4px;
+  font-size: 10px;
+  color: var(--muted-3);
+}
+
+.pb-segment-list {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  max-height: 250px;
+  overflow-y: auto;
+  padding-right: 2px;
+}
+
+.pb-segment-row {
+  display: grid;
+  grid-template-columns: 24px 84px 84px minmax(0, 1fr) 28px;
+  gap: 8px;
+  align-items: center;
+  padding: 3px 4px;
+  border-radius: 6px;
+  cursor: default;
+  transition: background 0.1s;
+}
+
+.pb-segment-row.selected {
+  background: rgba(37, 99, 235, 0.42);
+}
+
+.pb-segment-index {
+  font-size: 10.5px;
+  color: var(--muted-3);
+  text-align: center;
+}
+
+.pb-segment-row.selected .pb-segment-index {
+  color: #dbe8ff;
+}
+
+.pb-segment-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+  border-top: 1px solid var(--border);
+}
+
+.pb-segment-row input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: 6px;
+  border: 1px solid var(--border-strong);
+  background: #0d1016;
+  color: var(--text);
+  font-size: 11.5px;
+}
+
+.pb-segment-row input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px var(--accent-soft);
+}
+
+.pb-segment-row input:disabled {
+  opacity: 0.45;
+}
+
+.pb-segment-num {
+  font-family: var(--mono);
+  font-size: 10.5px !important;
+}
+
+.pb-segment-end {
+  font-size: 10.5px;
+  color: var(--muted-2);
+  text-align: center;
+}
+
+.pb-segment-row .icon-btn {
+  width: 26px;
+  height: 26px;
+}
+
+@media (max-width: 1080px) {
+  .pb-style-grid,
+  .pb-color-grid,
+  .pb-icon-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}

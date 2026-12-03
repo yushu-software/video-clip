@@ -10,8 +10,10 @@ import {
   buildChapterMetadata,
   buildExportPlan,
   buildFfmpegArgs,
-  type ExportPlan
+  type ExportPlan,
+  type ProgressBarRenderInput
 } from '../shared/exportPlan'
+import { resolveProgressBarFont } from './progressBar'
 import { IPC } from '../shared/ipc'
 import type {
   EncoderId,
@@ -160,12 +162,48 @@ export class ExportManager {
       }
     }
 
-    const plan = buildExportPlan(clips, project.media, {
-      width: request.width,
-      height: request.height,
-      fps: request.fps,
-      quality: request.quality
-    })
+    let progressBarInput: ProgressBarRenderInput | null = null
+    const progressBar = project.progressBar
+    if (progressBar.enabled) {
+      let fontFile: string | null = null
+      if (progressBar.showLabels) {
+        fontFile = resolveProgressBarFont(progressBar.fontPath)
+        if (!fontFile) {
+          throw new Error(
+            '进度条需要字体文件。请在「进度条」面板选择字体，或在系统中安装微软雅黑 / 黑体。'
+          )
+        }
+      }
+      let iconFile: string | null = null
+      if (progressBar.showIcon) {
+        if (!progressBar.iconPath) {
+          throw new Error('已启用进度条图标，但尚未选择图标文件')
+        }
+        try {
+          await fs.access(progressBar.iconPath)
+        } catch {
+          throw new Error(`进度条图标文件不存在：${progressBar.iconPath}`)
+        }
+        iconFile = progressBar.iconPath
+      }
+      progressBarInput = {
+        settings: progressBar,
+        fontFile,
+        iconFile
+      }
+    }
+
+    const plan = buildExportPlan(
+      clips,
+      project.media,
+      {
+        width: request.width,
+        height: request.height,
+        fps: request.fps,
+        quality: request.quality
+      },
+      progressBarInput
+    )
     if (plan.duration <= 0.05) throw new Error('时间轴为空，无法导出')
 
     const report = await getEncoderReport()

@@ -16,8 +16,10 @@ import {
 import { useEditor } from '@renderer/store/editor'
 import { mediaUrl } from '@renderer/lib/mediaUrl'
 import { importMediaDialog } from '@renderer/lib/importMedia'
+import { useElementSize } from '@renderer/lib/elementSize'
 import { Icon } from './Icon'
 import { ChapterBar } from './ChapterBar'
+import { ProgressBarOverlay } from './ProgressBarOverlay'
 
 export function Player(): ReactElement {
   const project = useEditor((s) => s.project)
@@ -38,6 +40,8 @@ export function Player(): ReactElement {
   const missingSet = useMemo(() => new Set(missingPaths), [missingPaths])
 
   const videoRef = useRef<HTMLVideoElement>(null)
+  const stageRef = useRef<HTMLDivElement>(null)
+  const stageSize = useElementSize(stageRef)
   const loadedPathRef = useRef<string | null>(null)
   const pendingSeekRef = useRef<number | null>(null)
   const errorShownRef = useRef<Set<string>>(new Set())
@@ -211,11 +215,35 @@ export function Player(): ReactElement {
 
   const activeMissing = active ? missingSet.has(active.clip.sourcePath) : false
 
+  // 预览画面按项目输出比例居中（导出时视频会被 letterbox 到同一比例），
+  // 进度条图层覆盖在这块“输出画面”上，而不是整个舞台。
+  const overlayFrame = useMemo(() => {
+    const stageWidth = stageSize.width
+    const stageHeight = stageSize.height
+    if (stageWidth <= 0 || stageHeight <= 0) return null
+    const aspect = project.settings.width / project.settings.height
+    if (!Number.isFinite(aspect) || aspect <= 0) return null
+    let width = stageWidth
+    let height = stageWidth / aspect
+    if (height > stageHeight) {
+      height = stageHeight
+      width = stageHeight * aspect
+    }
+    return {
+      left: (stageWidth - width) / 2,
+      top: (stageHeight - height) / 2,
+      width,
+      height
+    }
+  }, [stageSize, project.settings.width, project.settings.height])
+  const progressRatio = duration > 0 ? Math.min(1, Math.max(0, playhead / duration)) : 0
+
   return (
     <section className="preview-panel">
       <div className="stage-wrap">
         <div
           className="stage"
+          ref={stageRef}
           data-testid="preview-stage"
           onClick={() => {
             if (clips.length > 0) togglePlaying()
@@ -256,6 +284,22 @@ export function Player(): ReactElement {
 
           {clips.length > 0 && !active && !activeMissing && playhead < duration - 1e-4 && (
             <div className="stage-gap">空白区域</div>
+          )}
+
+          {overlayFrame && clips.length > 0 && project.progressBar.enabled && (
+            <div
+              className="progress-overlay-frame"
+              style={overlayFrame}
+              data-testid="progress-overlay"
+            >
+              <ProgressBarOverlay
+                settings={project.progressBar}
+                duration={duration}
+                ratio={progressRatio}
+                width={overlayFrame.width}
+                height={overlayFrame.height}
+              />
+            </div>
           )}
 
           {clips.length > 0 && !playing && (

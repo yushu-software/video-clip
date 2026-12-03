@@ -38,6 +38,8 @@ export type IconName =
   | 'mic'
   | 'waveform'
   | 'bot'
+  | 'progress'
+  | 'image'
 
 interface IconProps {
   name: IconName
@@ -261,6 +263,19 @@ const paths: Record<IconName, ReactElement> = {
       <circle cx="15" cy="13" r="1" />
       <line x1="12" y1="4" x2="12" y2="8" />
       <circle cx="12" cy="3" r="1" />
+    </>
+  ),
+  progress: (
+    <>
+      <rect x="2" y="8" width="20" height="8" rx="4" />
+      <rect x="5" y="10" width="7" height="4" rx="2" fill="currentColor" stroke="none" />
+    </>
+  ),
+  image: (
+    <>
+      <rect x="3" y="4" width="18" height="16" rx="2" />
+      <circle cx="8.5" cy="9.5" r="1.5" />
+      <path d="M21 15l-5-5L5 21" />
     </>
   )
 }

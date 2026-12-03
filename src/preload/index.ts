@@ -65,6 +65,10 @@ const api: VideoClipApi = {
     deleteVoice: (id) => ipcRenderer.invoke(IPC.aiVoiceDelete, id),
     onProgress: (callback) => subscribe<AiProgressEvent>(IPC.aiProgress, callback)
   },
+  progressBar: {
+    pickAsset: (kind) => ipcRenderer.invoke(IPC.progressBarPickAsset, kind),
+    defaultFont: () => ipcRenderer.invoke(IPC.progressBarDefaultFont)
+  },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo)
   }

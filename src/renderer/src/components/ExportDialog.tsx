@@ -41,6 +41,7 @@ function encoderLabel(report: EncoderReport | null, id: EncoderId | undefined): 
 
 export function ExportDialog({ open, onClose }: ExportDialogProps): ReactElement | null {
   const project = useEditor((s) => s.project)
+  const setProgressBar = useEditor((s) => s.setProgressBar)
   const duration = timelineDuration(project.tracks[0]?.clips ?? [])
   const markerCount = project.markers.length
 
@@ -333,6 +334,18 @@ export function ExportDialog({ open, onClose }: ExportDialogProps): ReactElement
                       onChange={(e) => setIncludeChapters(e.target.checked)}
                     />
                     写入 MP4 章节（{markerCount} 个）
+                  </label>
+                </div>
+                <div className="field">
+                  <span>进度条图层</span>
+                  <label className="checkbox-row" title="修改会同步到项目，可在顶部「进度条」面板调整样式">
+                    <input
+                      type="checkbox"
+                      checked={project.progressBar.enabled}
+                      onChange={(e) => setProgressBar({ enabled: e.target.checked })}
+                      data-testid="export-progress-toggle"
+                    />
+                    {project.progressBar.enabled ? '烧录到视频画面' : '不烧录'}
                   </label>
                 </div>
               </div>

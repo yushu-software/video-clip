@@ -83,6 +83,12 @@ export interface VideoClipApi {
     deleteVoice(id: string): Promise<TtsVoiceProfile[]>
     onProgress(callback: (event: AiProgressEvent) => void): () => void
   }
+  progressBar: {
+    /** 选择进度条图标（图片/GIF/视频）或字体文件 */
+    pickAsset(kind: 'icon' | 'font'): Promise<string | null>
+    /** 系统可用的默认字体路径（用于提示） */
+    defaultFont(): Promise<string | null>
+  }
   app: {
     info(): Promise<AppInfo>
   }
