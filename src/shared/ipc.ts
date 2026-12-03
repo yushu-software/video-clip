@@ -20,6 +20,12 @@ export const IPC = {
   exportDefaultPath: 'export:default-path',
   exportChoosePath: 'export:choose-path',
 
+  updaterGetState: 'updater:get-state',
+  updaterCheck: 'updater:check',
+  updaterDownload: 'updater:download',
+  updaterInstall: 'updater:install',
+  updaterState: 'updater:state',
+
   appInfo: 'app:info'
 } as const
 

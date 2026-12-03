@@ -12,13 +12,22 @@ import {
 import { getEncoderReport } from './capabilities'
 import { getFfmpeg } from './ffmpeg'
 import { ExportManager, chooseOutputPath, defaultOutputPath } from './exporter'
+import { UpdaterService } from './updater'
 import type { AppInfo, Project } from '../shared/types'
 
-export function registerIpc(getWindow: () => BrowserWindow | null): ExportManager {
-  const exportManager = new ExportManager((channel, payload) => {
+export interface MainServices {
+  exportManager: ExportManager
+  updater: UpdaterService
+}
+
+export function registerIpc(getWindow: () => BrowserWindow | null): MainServices {
+  const send = (channel: string, payload: unknown): void => {
     const win = getWindow()
     if (win && !win.isDestroyed()) win.webContents.send(channel, payload)
-  })
+  }
+  const exportManager = new ExportManager(send)
+  const updater = new UpdaterService(send, () => exportManager.isBusy())
+  updater.initialize()
 
   ipcMain.handle(IPC.mediaImportDialog, () => importMediaDialog(getWindow()))
   ipcMain.handle(IPC.mediaImportPaths, (_event, paths: unknown) =>
@@ -46,6 +55,11 @@ export function registerIpc(getWindow: () => BrowserWindow | null): ExportManage
     chooseOutputPath(getWindow(), String(suggested))
   )
 
+  ipcMain.handle(IPC.updaterGetState, () => updater.getState())
+  ipcMain.handle(IPC.updaterCheck, () => updater.check(true))
+  ipcMain.handle(IPC.updaterDownload, () => updater.download())
+  ipcMain.handle(IPC.updaterInstall, () => updater.install())
+
   ipcMain.handle(IPC.appInfo, async (): Promise<AppInfo> => {
     let ffmpegPath: string | null = null
     let ffmpegVersion: string | null = null
@@ -71,5 +85,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null): ExportManage
     }
   })
 
-  return exportManager
+  return { exportManager, updater }
 }

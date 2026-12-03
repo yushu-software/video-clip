@@ -42,6 +42,13 @@ const api: VideoClipApi = {
     onDone: (callback) => subscribe(IPC.exportDone, callback),
     onFallback: (callback) => subscribe(IPC.exportFallback, callback)
   },
+  updater: {
+    getState: () => ipcRenderer.invoke(IPC.updaterGetState),
+    check: () => ipcRenderer.invoke(IPC.updaterCheck),
+    download: () => ipcRenderer.invoke(IPC.updaterDownload),
+    install: () => ipcRenderer.invoke(IPC.updaterInstall),
+    onState: (callback) => subscribe(IPC.updaterState, callback)
+  },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo)
   }

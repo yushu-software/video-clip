@@ -17,6 +17,7 @@ import { StatusBar } from './components/StatusBar'
 import { ProjectDialog } from './components/ProjectDialog'
 import { ExportDialog } from './components/ExportDialog'
 import { ChapterDialog } from './components/ChapterDialog'
+import { UpdateBanner } from './components/UpdateBanner'
 import { Toasts } from './components/Toasts'
 import { Icon } from './components/Icon'
 
@@ -258,6 +259,8 @@ export function App(): ReactElement {
         onExport={() => setExportOpen(true)}
         canExport={canExport}
       />
+
+      <UpdateBanner />
 
       {missingPaths.length > 0 && (
         <div className="missing-banner">

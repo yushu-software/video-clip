@@ -1,9 +1,8 @@
 import { app, BrowserWindow, Menu, session } from 'electron'
 import path from 'node:path'
-import { registerIpc } from './ipc'
+import { registerIpc, type MainServices } from './ipc'
 import { handleMediaProtocol, registerMediaScheme } from './protocol'
 import { getEncoderReport } from './capabilities'
-import type { ExportManager } from './exporter'
 
 if (process.env.VIDEO_CLIP_USER_DATA) {
   app.setPath('userData', process.env.VIDEO_CLIP_USER_DATA)
@@ -20,7 +19,7 @@ if (!gotLock) {
 }
 
 let mainWindow: BrowserWindow | null = null
-let exportManager: ExportManager | null = null
+let services: MainServices | null = null
 
 function createWindow(): void {
   // E2E 模式使用 15×15 置顶角落窗口，避免测试窗口遮挡用户桌面；
@@ -93,7 +92,7 @@ if (gotLock) {
     })
 
     handleMediaProtocol()
-    exportManager = registerIpc(() => mainWindow)
+    services = registerIpc(() => mainWindow)
     createWindow()
 
     // 后台预热 FFmpeg 与编码器探测，避免用户打开导出面板时等待
@@ -107,7 +106,8 @@ if (gotLock) {
   })
 
   app.on('before-quit', () => {
-    exportManager?.dispose()
+    services?.exportManager.dispose()
+    services?.updater.dispose()
   })
 
   app.on('window-all-closed', () => {

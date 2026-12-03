@@ -171,6 +171,40 @@ export interface AppInfo {
 
 export type ToastKind = 'info' | 'success' | 'error'
 
+export type UpdaterStatus =
+  | 'idle'
+  | 'checking'
+  | 'available'
+  | 'downloading'
+  | 'downloaded'
+  | 'not-available'
+  | 'error'
+  | 'disabled'
+
+export interface UpdaterReleaseInfo {
+  version: string
+  releaseName?: string
+  releaseNotes?: string
+  releaseDate?: string
+}
+
+export interface UpdaterProgress {
+  percent: number
+  bytesPerSecond: number
+  transferred: number
+  total: number
+}
+
+export interface UpdaterState {
+  status: UpdaterStatus
+  currentVersion: string
+  info: UpdaterReleaseInfo | null
+  progress: UpdaterProgress | null
+  error: string | null
+  /** 最近一次操作是否由用户手动发起（自动检查失败时保持静默） */
+  manual: boolean
+}
+
 export const CHAPTER_COLORS = [
   '#f5a524',
   '#3ddc97',

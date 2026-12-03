@@ -34,6 +34,10 @@ Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。本版本聚
 - 导出任务串行队列；每次导出生成独立日志（`%APPDATA%/VideoClip/logs`）
 - MP4 输出：H.264 + AAC、`yuv420p`、`+faststart`
 
+### 自动更新
+- NSIS 安装版集成 `electron-updater` + GitHub Releases：自动检查、用户确认后下载、重启安装
+- 状态栏版本号可手动检查更新；导出任务进行中禁止安装；便携版作为手动更新渠道
+
 ## 技术架构
 
 ```
@@ -193,6 +197,39 @@ color=c=black:s=1920x1080:r=30:d=2,format=yuv420p,setsar=1[v1];
 anullsrc=channel_layout=stereo:sample_rate=48000,atrim=duration=2,…[a1];
 [v0][a0][v1][a1]concat=n=2:v=1:a=1[outv][outa]
 ```
+
+## 自动更新
+
+从 **v0.2.0** 开始，NSIS 安装版支持基于 `electron-updater` + GitHub Releases 的自动更新：
+
+- 安装版启动 10 秒后自动检查一次，之后每 4 小时检查一次；状态栏版本号也可手动触发检查。
+- 发现新版本后先展示版本号与更新说明，由用户点击“下载更新”；下载完成后可选择“重启并安装”，或退出时自动安装。
+- 导出任务进行中会阻止安装，避免中断编码。
+- 自动检查失败保持静默，手动检查失败会提示原因；更新日志位于 `%APPDATA%/VideoClip/logs/updater.log`。
+- **便携版 `portable.exe` 不支持自动更新**，需要手动下载新版本。
+- v0.1.0 是没有内置更新器的版本，已有 0.1.0 安装需要手动安装一次 v0.2.0，之后才能自动更新。
+- 安装包未签名，自动更新可以工作，但 Windows 仍可能弹出 SmartScreen 提示；正式分发建议配置代码签名。
+
+### 发布新版本
+
+```bash
+# 1. 更新版本号（会自动修改 package.json / package-lock.json）
+npm version patch --no-git-tag-version
+
+# 2. 提交并打 tag
+git add -A
+git commit -m "release: vX.Y.Z"
+git tag vX.Y.Z
+git push origin main --tags
+```
+
+推送 tag 后，GitHub Actions（[.github/workflows/release.yml](.github/workflows/release.yml)）会自动：
+
+1. 在 Windows runner 上安装依赖并下载静态 FFmpeg；
+2. 执行 `npm run build` 和 `electron-builder --win --publish never`；
+3. 创建 GitHub Release，上传安装版、便携版、`latest.yml` 和 `.blockmap`。
+
+更新器通过公开仓库的 `releases/latest/download/latest.yml` 检查版本，因此**仓库必须保持公开**；如果将来改回私有，需要改用带鉴权的通用更新源。本地也可执行 `npm run release`（需要 `GH_TOKEN`）直接发布。
 
 ## 快捷键
 

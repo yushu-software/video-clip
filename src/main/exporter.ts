@@ -220,6 +220,10 @@ export class ExportManager {
     return { jobId }
   }
 
+  isBusy(): boolean {
+    return Boolean(this.running) || this.queue.length > 0
+  }
+
   /** 应用退出时终止子进程，避免遗留 ffmpeg 继续写文件。 */
   dispose(): void {
     for (const job of this.queue) {

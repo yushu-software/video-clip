@@ -1,0 +1,78 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag（必须已存在，例如 v0.2.0）'
+        required: true
+        type: string
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Download static FFmpeg
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $zip = Join-Path $env:RUNNER_TEMP 'ffmpeg.zip'
+          $extract = Join-Path $env:RUNNER_TEMP 'ffmpeg'
+          Invoke-WebRequest -Uri 'https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/ffmpeg-master-latest-win64-gpl.zip' -OutFile $zip
+          Expand-Archive -Path $zip -DestinationPath $extract -Force
+          $bin = Get-ChildItem -Path $extract -Recurse -Filter 'ffmpeg.exe' | Select-Object -First 1
+          if (-not $bin) { throw 'ffmpeg.exe not found in downloaded archive' }
+          Add-Content -Path $env:GITHUB_ENV -Value "FFMPEG_SOURCE_DIR=$($bin.DirectoryName)" -Encoding utf8
+
+      - name: Bundle FFmpeg into resources
+        run: npm run ffmpeg:prepare
+
+      - name: Typecheck and build
+        run: npm run build
+
+      - name: Build Windows installers
+        run: npx electron-builder --win --publish never
+
+      - name: Publish GitHub Release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ inputs.tag || github.ref_name }}
+        run: |
+          if gh release view "$RELEASE_TAG" >/dev/null 2>&1; then
+            gh release upload "$RELEASE_TAG" \
+              release/VideoClip-*-setup.exe \
+              release/VideoClip-*-portable.exe \
+              release/latest.yml \
+              release/*.blockmap \
+              --clobber
+          else
+            gh release create "$RELEASE_TAG" \
+              release/VideoClip-*-setup.exe \
+              release/VideoClip-*-portable.exe \
+              release/latest.yml \
+              release/*.blockmap \
+              --title "VideoClip $RELEASE_TAG" \
+              --generate-notes
+          fi

@@ -9,7 +9,8 @@ import type {
   ImportMediaResult,
   Project,
   ProjectSummary,
-  SaveProjectResult
+  SaveProjectResult,
+  UpdaterState
 } from './types'
 
 export interface VideoClipApi {
@@ -41,6 +42,14 @@ export interface VideoClipApi {
     onProgress(callback: (event: ExportProgressEvent) => void): () => void
     onDone(callback: (event: ExportDoneEvent) => void): () => void
     onFallback(callback: (event: ExportFallbackEvent) => void): () => void
+  }
+  updater: {
+    getState(): Promise<UpdaterState>
+    /** 手动检查更新 */
+    check(): Promise<UpdaterState>
+    download(): Promise<UpdaterState>
+    install(): Promise<void>
+    onState(callback: (state: UpdaterState) => void): () => void
   }
   app: {
     info(): Promise<AppInfo>
