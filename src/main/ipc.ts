@@ -13,11 +13,14 @@ import { getEncoderReport } from './capabilities'
 import { getFfmpeg } from './ffmpeg'
 import { ExportManager, chooseOutputPath, defaultOutputPath } from './exporter'
 import { UpdaterService } from './updater'
+import { AiManager } from './ai/manager'
+import type { AiSettings } from '../shared/ai'
 import type { AppInfo, Project } from '../shared/types'
 
 export interface MainServices {
   exportManager: ExportManager
   updater: UpdaterService
+  ai: AiManager
 }
 
 export function registerIpc(getWindow: () => BrowserWindow | null): MainServices {
@@ -27,6 +30,7 @@ export function registerIpc(getWindow: () => BrowserWindow | null): MainServices
   }
   const exportManager = new ExportManager(send)
   const updater = new UpdaterService(send, () => exportManager.isBusy())
+  const ai = new AiManager(send)
   updater.initialize()
 
   ipcMain.handle(IPC.mediaImportDialog, () => importMediaDialog(getWindow()))
@@ -60,6 +64,25 @@ export function registerIpc(getWindow: () => BrowserWindow | null): MainServices
   ipcMain.handle(IPC.updaterDownload, () => updater.download())
   ipcMain.handle(IPC.updaterInstall, () => updater.install())
 
+  ipcMain.handle(IPC.aiCapabilities, (_event, force: unknown) => ai.capabilities(Boolean(force)))
+  ipcMain.handle(IPC.aiGetSettings, () => ai.getSettings())
+  ipcMain.handle(IPC.aiSetSettings, (_event, patch: unknown) =>
+    ai.setSettings(patch && typeof patch === 'object' ? (patch as Partial<AiSettings>) : {})
+  )
+  ipcMain.handle(IPC.aiTranscribe, (_event, request) => ai.transcribe(request))
+  ipcMain.handle(IPC.aiCancelTranscribe, (_event, requestId: unknown) =>
+    ai.cancelTranscribe(String(requestId ?? ''))
+  )
+  ipcMain.handle(IPC.aiDetectSilence, (_event, request) => ai.detectSilence(request))
+  ipcMain.handle(IPC.aiSuggest, (_event, request) => ai.suggest(request))
+  ipcMain.handle(IPC.aiTtsGenerate, (_event, request) => ai.ttsGenerate(request))
+  ipcMain.handle(IPC.aiTtsSaveAs, (_event, sourcePath: unknown) =>
+    ai.ttsSaveAs(String(sourcePath ?? ''))
+  )
+  ipcMain.handle(IPC.aiVoicesList, () => ai.listVoices())
+  ipcMain.handle(IPC.aiVoiceSave, (_event, draft) => ai.saveVoice(draft))
+  ipcMain.handle(IPC.aiVoiceDelete, (_event, id: unknown) => ai.deleteVoice(String(id ?? '')))
+
   ipcMain.handle(IPC.appInfo, async (): Promise<AppInfo> => {
     let ffmpegPath: string | null = null
     let ffmpegVersion: string | null = null
@@ -85,5 +108,5 @@ export function registerIpc(getWindow: () => BrowserWindow | null): MainServices
     }
   })
 
-  return { exportManager, updater }
+  return { exportManager, updater, ai }
 }

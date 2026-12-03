@@ -1,4 +1,19 @@
 import type {
+  AiCapabilities,
+  AiProgressEvent,
+  AiSettings,
+  SilenceRequest,
+  SilenceResult,
+  SuggestRequest,
+  SuggestResult,
+  TranscriptionRequest,
+  TranscriptionResult,
+  TtsRequest,
+  TtsResult,
+  TtsVoiceDraft,
+  TtsVoiceProfile
+} from './ai'
+import type {
   AppInfo,
   EncoderReport,
   ExportDoneEvent,
@@ -50,6 +65,23 @@ export interface VideoClipApi {
     download(): Promise<UpdaterState>
     install(): Promise<void>
     onState(callback: (state: UpdaterState) => void): () => void
+  }
+  ai: {
+    /** Python / faster-whisper / CosyVoice / Ollama 能力探测（结果缓存） */
+    capabilities(force?: boolean): Promise<AiCapabilities>
+    getSettings(): Promise<AiSettings>
+    setSettings(patch: Partial<AiSettings>): Promise<AiSettings>
+    transcribe(request: TranscriptionRequest): Promise<TranscriptionResult>
+    cancelTranscribe(requestId: string): Promise<void>
+    detectSilence(request: SilenceRequest): Promise<SilenceResult>
+    suggest(request: SuggestRequest): Promise<SuggestResult>
+    ttsGenerate(request: TtsRequest): Promise<TtsResult>
+    /** 把生成的 WAV 另存为，返回目标路径（取消返回 null） */
+    ttsSaveAs(sourcePath: string): Promise<string | null>
+    listVoices(): Promise<TtsVoiceProfile[]>
+    saveVoice(draft: TtsVoiceDraft): Promise<TtsVoiceProfile[]>
+    deleteVoice(id: string): Promise<TtsVoiceProfile[]>
+    onProgress(callback: (event: AiProgressEvent) => void): () => void
   }
   app: {
     info(): Promise<AppInfo>

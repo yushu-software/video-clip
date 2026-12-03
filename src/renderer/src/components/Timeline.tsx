@@ -15,6 +15,7 @@ import {
   timelineDuration,
   type LaidOutClip
 } from '@shared/timeline'
+import { DEFAULT_SILENCE_SETTINGS } from '@shared/ai'
 import { useEditor } from '@renderer/store/editor'
 import { useThumbnail } from '@renderer/lib/thumbnail'
 import { Icon } from './Icon'
@@ -118,6 +119,7 @@ export function Timeline({ onAddMarker }: { onAddMarker: () => void }): ReactEle
   const contentRef = useRef<HTMLDivElement>(null)
   const gestureRef = useRef<Gesture | null>(null)
   const [viewportWidth, setViewportWidth] = useState(900)
+  const [silenceBusy, setSilenceBusy] = useState(false)
 
   // 超长时间轴限制像素宽度，避免浏览器布局爆炸
   const maxPxPerSec = useMemo(() => {
@@ -274,6 +276,58 @@ export function Timeline({ onAddMarker }: { onAddMarker: () => void }): ReactEle
     setPxPerSec(clamp(target, 4, 800))
   }
 
+  /** 一键删静音：对时间轴上所有含音频素材执行 FFmpeg silencedetect，再整体波纹删除。 */
+  const removeSilenceQuick = async (): Promise<void> => {
+    const store = useEditor.getState()
+    const currentClips = store.project.tracks[0]?.clips ?? []
+    if (currentClips.length === 0) return
+    const mediaByPath = new Map(store.project.media.map((media) => [media.path, media]))
+    const paths = Array.from(new Set(currentClips.map((clip) => clip.sourcePath))).filter(
+      (sourcePath) => mediaByPath.get(sourcePath)?.hasAudio !== false
+    )
+    if (paths.length === 0) {
+      store.pushToast({ kind: 'info', message: '时间轴素材没有音频轨道，无法检测静音' })
+      return
+    }
+    setSilenceBusy(true)
+    try {
+      const cuts: { sourcePath: string; ranges: { start: number; end: number }[] }[] = []
+      let rangeCount = 0
+      for (const sourcePath of paths) {
+        const media = mediaByPath.get(sourcePath)
+        const result = await window.api.ai.detectSilence({
+          mediaPath: sourcePath,
+          duration: media?.duration,
+          settings: DEFAULT_SILENCE_SETTINGS
+        })
+        if (result.ranges.length > 0) {
+          cuts.push({ sourcePath, ranges: result.ranges })
+          rangeCount += result.ranges.length
+        }
+      }
+      if (cuts.length === 0) {
+        store.pushToast({ kind: 'info', message: '未检测到符合条件的静音' })
+        return
+      }
+      const removed = store.applySourceCuts(cuts)
+      if (removed > 0) {
+        store.pushToast({
+          kind: 'success',
+          message: `已删除 ${rangeCount} 处静音，缩短 ${removed.toFixed(1)} 秒（Ctrl+Z 撤销）`
+        })
+      } else {
+        store.pushToast({ kind: 'info', message: '检测到静音，但相关素材不在时间轴上' })
+      }
+    } catch (error) {
+      store.pushToast({
+        kind: 'error',
+        message: `静音检测失败：${error instanceof Error ? error.message : String(error)}`
+      })
+    } finally {
+      setSilenceBusy(false)
+    }
+  }
+
   return (
     <section className="timeline">
       <div className="timeline-toolbar">
@@ -306,6 +360,16 @@ export function Timeline({ onAddMarker }: { onAddMarker: () => void }): ReactEle
           <Icon name="flag" />
           章节
           <kbd>M</kbd>
+        </button>
+        <button
+          className="tool-btn"
+          onClick={() => void removeSilenceQuick()}
+          disabled={silenceBusy || layout.length === 0}
+          title="一键检测并删除时间轴上所有素材的静音（默认 -35dB / 0.35 秒）"
+          data-testid="remove-silence-button"
+        >
+          <Icon name="waveform" className={silenceBusy ? 'spin' : undefined} />
+          {silenceBusy ? '检测中…' : '删静音'}
         </button>
         <button
           className={`tool-btn ${snapEnabled ? 'active' : ''}`}

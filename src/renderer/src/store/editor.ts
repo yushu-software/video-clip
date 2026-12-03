@@ -13,8 +13,20 @@ import {
   trimClipEnd,
   trimClipStart
 } from '@shared/timeline'
+import {
+  applyAiEditsToProject,
+  applySourceCutsToProject,
+  type AiTimelineEdit,
+  type SourceCut
+} from '@shared/edits'
 
 export type SaveStatus = 'saved' | 'dirty' | 'saving' | 'error'
+
+export interface EditResult {
+  removedSeconds: number
+  rangeCount: number
+  chaptersAdded: number
+}
 
 export interface Toast {
   id: string
@@ -62,6 +74,10 @@ interface EditorState {
   addMarker: (time?: number, title?: string, color?: string) => string | null
   updateMarker: (id: string, patch: Partial<Pick<ChapterMarker, 'title' | 'time' | 'color'>>) => void
   deleteMarker: (id: string) => void
+  /** 按源素材时间删除区间，波纹作用于整个时间轴；返回实际删除时长（秒）。 */
+  applySourceCuts: (cuts: SourceCut[]) => number
+  /** AI / 规则建议：同一素材的删除区间 + 章节（源时间）一次性应用。 */
+  applyAiEdits: (edit: AiTimelineEdit) => EditResult | null
   setSettings: (patch: Partial<ProjectSettings>) => void
   undo: () => void
   redo: () => void
@@ -401,6 +417,41 @@ export const useEditor = create<EditorState>((set, get) => {
         true
       )
       if (state.selectedMarkerId === id) set({ selectedMarkerId: null })
+    },
+
+    applySourceCuts: (cuts) => {
+      const state = get()
+      const result = applySourceCutsToProject(state.project, cuts)
+      if (!result) return 0
+      applyProject(result.project, true)
+      const nextClips = result.project.tracks[0]?.clips ?? []
+      if (state.selectedClipId && !nextClips.some((clip) => clip.id === state.selectedClipId)) {
+        set({ selectedClipId: null })
+      }
+      return result.removedSeconds
+    },
+
+    applyAiEdits: (edit) => {
+      const state = get()
+      const result = applyAiEditsToProject(state.project, edit)
+      if (!result) return null
+      applyProject(result.project, true)
+
+      const nextClips = result.project.tracks[0]?.clips ?? []
+      const firstAddedId = result.addedMarkerIds[0]
+      if (firstAddedId) {
+        set({ selectedMarkerId: firstAddedId, selectedClipId: null })
+      } else if (
+        state.selectedClipId &&
+        !nextClips.some((clip) => clip.id === state.selectedClipId)
+      ) {
+        set({ selectedClipId: null })
+      }
+      return {
+        removedSeconds: result.removedSeconds,
+        rangeCount: result.rangeCount,
+        chaptersAdded: result.chaptersAdded
+      }
     },
 
     setSettings: (patch) => {

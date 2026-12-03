@@ -1,6 +1,7 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron'
 import { IPC } from '../shared/ipc'
 import type { VideoClipApi } from '../shared/api'
+import type { AiProgressEvent } from '../shared/ai'
 
 function subscribe<T>(channel: string, callback: (payload: T) => void): () => void {
   const listener = (_event: Electron.IpcRendererEvent, payload: T): void => callback(payload)
@@ -48,6 +49,21 @@ const api: VideoClipApi = {
     download: () => ipcRenderer.invoke(IPC.updaterDownload),
     install: () => ipcRenderer.invoke(IPC.updaterInstall),
     onState: (callback) => subscribe(IPC.updaterState, callback)
+  },
+  ai: {
+    capabilities: (force = false) => ipcRenderer.invoke(IPC.aiCapabilities, force),
+    getSettings: () => ipcRenderer.invoke(IPC.aiGetSettings),
+    setSettings: (patch) => ipcRenderer.invoke(IPC.aiSetSettings, patch),
+    transcribe: (request) => ipcRenderer.invoke(IPC.aiTranscribe, request),
+    cancelTranscribe: (requestId) => ipcRenderer.invoke(IPC.aiCancelTranscribe, requestId),
+    detectSilence: (request) => ipcRenderer.invoke(IPC.aiDetectSilence, request),
+    suggest: (request) => ipcRenderer.invoke(IPC.aiSuggest, request),
+    ttsGenerate: (request) => ipcRenderer.invoke(IPC.aiTtsGenerate, request),
+    ttsSaveAs: (sourcePath) => ipcRenderer.invoke(IPC.aiTtsSaveAs, sourcePath),
+    listVoices: () => ipcRenderer.invoke(IPC.aiVoicesList),
+    saveVoice: (draft) => ipcRenderer.invoke(IPC.aiVoiceSave, draft),
+    deleteVoice: (id) => ipcRenderer.invoke(IPC.aiVoiceDelete, id),
+    onProgress: (callback) => subscribe<AiProgressEvent>(IPC.aiProgress, callback)
   },
   app: {
     info: () => ipcRenderer.invoke(IPC.appInfo)

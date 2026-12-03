@@ -172,6 +172,49 @@ try {
   const totalTimecode = await page.locator('[data-testid="timecode"] .timecode-total').innerText()
   assert(totalTimecode === '00:00:09:00', `总时长应为 9 秒，实际 ${totalTimecode}`)
 
+  log('验证 AI 能力探测 / 静音 IPC / AI 面板…')
+  const capabilities = await page.evaluate(() => window.api.ai.capabilities(true))
+  assert(typeof capabilities.python?.available === 'boolean', 'AI 能力探测缺少 Python 状态')
+  assert(typeof capabilities.fasterWhisper?.available === 'boolean', 'AI 能力探测缺少 Whisper 状态')
+  assert(typeof capabilities.cosyvoice?.available === 'boolean', 'AI 能力探测缺少 CosyVoice 状态')
+  assert(typeof capabilities.ollama?.available === 'boolean', 'AI 能力探测缺少 Ollama 状态')
+
+  const silence = await page.evaluate(
+    (mediaPath) =>
+      window.api.ai.detectSilence({
+        mediaPath,
+        settings: { noiseDb: -35, minSilenceSec: 0.35, paddingSec: 0.12 }
+      }),
+    fixtureA
+  )
+  assert(silence.duration > 4 && silence.duration < 6, `静音检测时长异常：${silence.duration}`)
+  assert(Array.isArray(silence.ranges), '静音检测应返回区间数组')
+
+  const settingsRoundtrip = await page.evaluate(async () => {
+    const before = await window.api.ai.getSettings()
+    const after = await window.api.ai.setSettings({ whisperModel: before.whisperModel })
+    return { before, after }
+  })
+  assert(
+    settingsRoundtrip.after.whisperModel === settingsRoundtrip.before.whisperModel,
+    'AI 设置读写不一致'
+  )
+
+  await page.getByRole('button', { name: 'AI 剪辑', exact: true }).click()
+  await page.waitForSelector('.ai-dialog', { timeout: 15_000 })
+  await page.waitForFunction(
+    () => document.querySelector('.ai-tabs')?.textContent?.includes('声音克隆'),
+    null,
+    { timeout: 10_000 }
+  )
+  await page.waitForSelector('.ai-dialog .ai-card', { timeout: 10_000 })
+  await page.screenshot({ path: path.join(artifactDir, 'ai-transcript.png') })
+  await page.getByRole('button', { name: '声音克隆', exact: false }).first().click()
+  await page.waitForSelector('.ai-dialog .ai-card', { timeout: 10_000 })
+  await page.screenshot({ path: path.join(artifactDir, 'ai-dialog.png') })
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('.ai-dialog', { state: 'detached', timeout: 10_000 })
+
   log('验证预览播放（自定义协议 + 视频解码）…')
   await page.click('[data-testid="play-button"]')
   await page.waitForFunction(
@@ -329,6 +372,19 @@ try {
 
   log(`导出产物校验通过：${(fs.statSync(outputPath).size / 1024 / 1024).toFixed(2)} MB, ${actualDuration.toFixed(2)}s`)
 
+  log('验证一键删静音 UI 流程…')
+  await page.keyboard.press('Escape')
+  await page.waitForSelector('[data-testid="export-dialog"]', { state: 'detached', timeout: 10_000 })
+  await page.click('[data-testid="remove-silence-button"]')
+  await page.waitForFunction(
+    () => {
+      const button = document.querySelector('[data-testid="remove-silence-button"]')
+      return Boolean(button && !button.disabled && button.textContent?.includes('删静音'))
+    },
+    null,
+    { timeout: 60_000 }
+  )
+
   assert(consoleErrors.length === 0, `渲染进程存在错误：\n${consoleErrors.join('\n')}`)
   log('全部端到端检查通过 ✅')
 } catch (error) {
@@ -350,7 +406,13 @@ try {
     'utf8'
   )
   if (!failed) {
-    for (const file of ['editor.png', 'export-dialog.png', 'export-success.png']) {
+    for (const file of [
+      'editor.png',
+      'ai-transcript.png',
+      'ai-dialog.png',
+      'export-dialog.png',
+      'export-success.png'
+    ]) {
       const full = path.join(artifactDir, file)
       if (fs.existsSync(full)) log(`截图：${full}`)
     }

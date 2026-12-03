@@ -166,3 +166,9 @@ e2e/.tmp/
 
 # electron-builder output
 release/
+
+# AI 模型与 Python 缓存
+resources/models/*
+!resources/models/.gitkeep
+resources/python/__pycache__/
+*.pyc

@@ -1,0 +1,5 @@
+# Whisper 转录（Windows / macOS / Linux 通用）
+faster-whisper>=1.1.0
+
+# 可选：加速 ONNX 组件（faster-whisper 的 VAD / 部分后端会用到）
+# onnxruntime>=1.18.0

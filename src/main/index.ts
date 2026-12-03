@@ -108,6 +108,7 @@ if (gotLock) {
   app.on('before-quit', () => {
     services?.exportManager.dispose()
     services?.updater.dispose()
+    services?.ai.dispose()
   })
 
   app.on('window-all-closed', () => {

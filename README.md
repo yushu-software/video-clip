@@ -1,9 +1,10 @@
 # VideoClip — 通用桌面视频剪辑器（MVP）
 
-Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。本版本聚焦两个可交付目标：
+Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。当前版本包含：
 
 1. **基础剪辑 + FFmpeg 导出**：时间轴、预览播放、分割 / 裁剪 / 移动片段、H.264 MP4 导出，并验证 FFmpeg sidecar 调度稳定性（任务队列、进度、取消、硬件编码回退）。
 2. **章节进度条**：章节标记数据模型、时间轴旗标、播放器进度条分段色条、章节编辑与持久化，可选写入 MP4 章节元数据。
+3. **AI 辅助粗剪**：FFmpeg 一键删静音、faster-whisper 转录 + 按文本粗剪 / 填充词删除、Ollama 自动剪辑建议、CosyVoice 声音克隆子进程接口。
 
 ![编辑器界面](docs/screenshots/editor.png)
 
@@ -34,6 +35,14 @@ Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。本版本聚
 - 导出任务串行队列；每次导出生成独立日志（`%APPDATA%/VideoClip/logs`）
 - MP4 输出：H.264 + AAC、`yuv420p`、`+faststart`
 
+### AI 辅助
+- **一键删静音**：FFmpeg `silencedetect` 检测全时间轴素材，波纹删除并用 `Ctrl+Z` 整体撤销；无需 Python
+- **Whisper 转录**：faster-whisper 常驻 Python 子进程，词级时间戳、转录缓存、GPU/CPU 自动选择、可取消
+- **按转录粗剪**：勾选句子删除、保守填充词检测（嗯 / 呃 / 就是说…）、把选段设为章节、点击句子定位播放头
+- **Ollama 建议**：读取本地模型列表，结构化 JSON 建议 → 用户逐条确认 → 一次性应用到时间轴；未安装时回退规则引擎
+- **声音克隆**：CosyVoice 零样本克隆子进程接口、音色档案、参考音频自动转录、生成 WAV 试听 / 另存
+- AI 环境与安装说明见 [docs/ai.md](docs/ai.md)
+
 ### 自动更新
 - NSIS 安装版集成 `electron-updater` + GitHub Releases：自动检查、用户确认后下载、重启安装
 - 状态栏版本号可手动检查更新；导出任务进行中禁止安装；便携版作为手动更新渠道
@@ -52,11 +61,13 @@ Electron + React + FFmpeg 实现的 Windows 桌面视频剪辑器。本版本聚
 │  窗口与对话框 / 项目持久化 / vidclip:// 媒体协议            │
 │  FFmpeg Sidecar 调度器（串行队列、进度、取消、回退）          │
 │  编码器能力探测 + 缓存                                     │
-└──────────────────────────┬───────────────────────────────┘
-                           │ spawn（独立进程）
-┌──────────────────────────▼───────────────────────────────┐
-│ ffmpeg / ffprobe（捆绑优先，PATH 回退）                     │
-└──────────────────────────────────────────────────────────┘
+│  AI 调度：静音 / Whisper / Ollama / CosyVoice              │
+└──────────────┬───────────────────────────┬───────────────┘
+               │ spawn                     │ HTTP / stdin+stdout
+┌──────────────▼──────────────┐  ┌─────────▼─────────────────┐
+│ ffmpeg / ffprobe            │  │ Python worker / Ollama     │
+│ （捆绑优先，PATH 回退）       │  │ Whisper · CosyVoice        │
+└─────────────────────────────┘  └───────────────────────────┘
 ```
 
 关键设计：
@@ -80,12 +91,14 @@ src/
     protocol.ts    vidclip:// 协议 + Range
     projects.ts    项目 JSON 持久化
     exporter.ts    FFmpeg 任务队列与进度解析
+    ai/            Python 桥、静音、Whisper、Ollama、CosyVoice、AI 设置
   preload/         contextBridge 白名单
-  shared/          类型、项目模型、时间轴运算、导出计划（纯函数）
+  shared/          类型、时间轴运算、切割内核、AI 规则、导出计划（纯函数）
   renderer/        React UI、Zustand store、样式
+resources/python/  capabilities / whisper_worker / tts_worker
 tests/             单元测试 + 真实 FFmpeg 集成测试
 e2e/               Playwright 驱动真实 Electron 的端到端测试
-scripts/           FFmpeg 捆绑、Electron 二进制准备
+scripts/           FFmpeg 捆绑、Electron 二进制准备、AI 依赖安装
 ```
 
 ## 快速开始
@@ -98,6 +111,7 @@ scripts/           FFmpeg 捆绑、Electron 二进制准备
   - 其次查找 `resources/bin/<platform>-<arch>/ffmpeg.exe`
   - 最后回退到系统 `PATH`
 - Windows 10/11（本项目当前按 Windows 打包配置）
+- AI 功能可选：Python 3.9+（Whisper / CosyVoice）、Ollama（自动剪辑建议）；一键删静音只需 FFmpeg
 
 ### 安装与运行
 
@@ -120,6 +134,14 @@ npm run dev
 $env:FFMPEG_PATH="D:\ffmpeg\bin\ffmpeg.exe"
 npm run dev
 ```
+
+启用 AI 转录（可选）：
+
+```bash
+npm run ai:setup
+```
+
+声音克隆与 Ollama 的安装步骤见 [docs/ai.md](docs/ai.md)。
 
 ### 打包与 FFmpeg 捆绑
 
@@ -248,18 +270,19 @@ git push origin main --tags
 | `Ctrl + O` | 项目库 |
 | `Ctrl + I` | 导入媒体 |
 | `Ctrl + E` | 导出 |
+| `Ctrl + Shift + A` | 打开 AI 剪辑面板 |
 
 ## 测试与验证
 
 ```bash
 npm run typecheck   # 主进程 / 渲染进程 TypeScript 类型检查
-npm test            # 37 个单元测试 + 2 个真实 FFmpeg 集成测试
+npm test            # 70 个单元测试 + 3 个真实 FFmpeg 集成测试
 npm run e2e         # 构建后启动真实 Electron 走完整流程
 ```
 
-- **38 个单元测试**：时间轴分割 / 裁剪 / 移动 / 重叠消解 / 合拢删除、章节分段、时间码、项目 JSON 容错、导出参数与 FFMETADATA 转义。
-- **2 个 FFmpeg 集成测试**：生成测试视频，真实执行导出的 `filter_complex`，用 ffprobe 校验编码、时长、空隙、无音轨补静音、章节元数据与帧数。
-- **端到端测试**：Playwright 启动 Electron，导入素材 → 播放（校验自定义协议）→ 分割 → 拖动裁剪 → 添加两个章节 → 导出 → 用 ffprobe 校验 H.264/AAC、分辨率、时长与 MP4 章节标题。
+- **70 个单元测试**：时间轴分割 / 裁剪 / 移动 / 重叠消解 / 合拢删除、章节分段、时间码、项目 JSON 容错、波纹切割与源时间映射、填充词 / 转录空档检测、AI 建议校验、静音日志解析、导出参数与 FFMETADATA 转义。
+- **3 个 FFmpeg 集成测试**：生成测试视频，真实执行导出的 `filter_complex`，用 ffprobe 校验编码、时长、空隙、无音轨补静音、章节元数据与帧数；另验证 `silencedetect` 的真实输出解析。
+- **端到端测试**：Playwright 启动 Electron，导入素材 → AI 能力探测 / 静音 IPC → 播放（校验自定义协议）→ 分割 → 拖动裁剪 → 添加两个章节 → 导出 → 用 ffprobe 校验 H.264/AAC、分辨率、时长与 MP4 章节标题。
   - 测试窗口固定为 15×15 并位于屏幕左上角、不抢焦点；通过 CDP Emulation 提供 1440×900 的测试视口，因此不会遮挡或干扰桌面上的其他工作。
   - 会同时校验渲染进程未暴露 `require` / `process`，preload API 正常。
 
@@ -271,7 +294,9 @@ E2E 还会保存界面截图与导出结果截图到 `e2e/.tmp/artifacts/`。
 - 预览为顺序播放单 `<video>` 元素，跨源片段切换会有极短加载停顿；4K 素材建议后续加代理。
 - Chromium 预览能力受限：MP4(H.264/AAC)、WebM、部分 MOV 可直接预览；MKV 或 ProRes 等编码可能只支持导出、无法预览。
 - 无音频波形显示、无片段缩略图胶片带。
-- Whisper 转录、声音克隆、Ollama 自动剪辑等 AI 能力属于路线图下一阶段（见 `Task.md`），本版本未接入。
+- AI 能力依赖本机环境：Whisper / CosyVoice 需要 Python，AI 建议需要 Ollama；应用内会显示检测结果和安装指引。
+- 声音克隆使用官方 PyTorch 推理；CosyVoice 没有官方纯 ONNX 端到端导出，评估详见 [docs/ai.md](docs/ai.md)。
+- 配音输出为独立 WAV；时间轴目前只有视频轨道，暂不支持把 TTS 音频直接混入导出。
 - 安装包未签名；首次运行可能触发 SmartScreen。
 
 ## 许可证

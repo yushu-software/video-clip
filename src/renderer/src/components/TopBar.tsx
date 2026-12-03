@@ -6,6 +6,7 @@ interface TopBarProps {
   onOpenProjects: () => void
   onImport: () => void
   onExport: () => void
+  onOpenAi: () => void
   canExport: boolean
 }
 
@@ -16,7 +17,13 @@ const saveLabels: Record<string, string> = {
   error: '保存失败'
 }
 
-export function TopBar({ onOpenProjects, onImport, onExport, canExport }: TopBarProps): ReactElement {
+export function TopBar({
+  onOpenProjects,
+  onImport,
+  onExport,
+  onOpenAi,
+  canExport
+}: TopBarProps): ReactElement {
   const project = useEditor((s) => s.project)
   const saveStatus = useEditor((s) => s.saveStatus)
   const pastCount = useEditor((s) => s.past.length)
@@ -87,6 +94,10 @@ export function TopBar({ onOpenProjects, onImport, onExport, canExport }: TopBar
 
       <div className="topbar-divider" />
 
+      <button className="btn ghost ai-entry" onClick={onOpenAi} title="AI 剪辑 (Ctrl+Shift+A)">
+        <Icon name="sparkles" />
+        AI 剪辑
+      </button>
       <button className="btn" onClick={onImport} title="导入媒体 (Ctrl+I)">
         <Icon name="upload" />
         导入媒体

@@ -1,0 +1,10 @@
+# CosyVoice 声音克隆的基础依赖。
+# 注意：官方 CosyVoice 需要额外克隆仓库并安装其依赖，详见 docs/ai.md。
+# Windows 推荐 CPU 推理：torch 官方 pip 包默认可在 CPU 上运行，
+# 加载模型时必须 load_jit=False / load_trt=False（本项目的 worker 已处理）。
+torch>=2.2.0
+torchaudio>=2.2.0
+numpy>=1.24.0
+
+# 可选：官方 ONNX 组件（campplus / speech tokenizer / flow estimator）
+# onnxruntime>=1.18.0

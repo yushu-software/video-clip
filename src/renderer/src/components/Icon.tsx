@@ -34,6 +34,10 @@ export type IconName =
   | 'open'
   | 'info'
   | 'refresh'
+  | 'sparkles'
+  | 'mic'
+  | 'waveform'
+  | 'bot'
 
 interface IconProps {
   name: IconName
@@ -225,6 +229,38 @@ const paths: Record<IconName, ReactElement> = {
     <>
       <path d="M21 12a9 9 0 1 1-2.64-6.36" />
       <polyline points="21 3 21 9 15 9" />
+    </>
+  ),
+  sparkles: (
+    <>
+      <path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z" />
+      <path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z" />
+    </>
+  ),
+  mic: (
+    <>
+      <rect x="9" y="2" width="6" height="12" rx="3" />
+      <path d="M5 10a7 7 0 0 0 14 0" />
+      <line x1="12" y1="19" x2="12" y2="22" />
+    </>
+  ),
+  waveform: (
+    <>
+      <line x1="3" y1="10" x2="3" y2="14" />
+      <line x1="7" y1="6" x2="7" y2="18" />
+      <line x1="11" y1="3" x2="11" y2="21" />
+      <line x1="15" y1="8" x2="15" y2="16" />
+      <line x1="19" y1="5" x2="19" y2="19" />
+      <line x1="23" y1="10" x2="23" y2="14" />
+    </>
+  ),
+  bot: (
+    <>
+      <rect x="4" y="8" width="16" height="11" rx="3" />
+      <circle cx="9" cy="13" r="1" />
+      <circle cx="15" cy="13" r="1" />
+      <line x1="12" y1="4" x2="12" y2="8" />
+      <circle cx="12" cy="3" r="1" />
     </>
   )
 }
